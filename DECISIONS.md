@@ -1,0 +1,89 @@
+# Decisions log
+
+Why we built it this way. Used for the pitch and judges' questions ("why X?").
+**Every teammate's Claude appends an entry here when it makes a notable tech choice** (new library, protocol, data shape, model, big tradeoff or cut). Newest at the bottom. Keep each to 3 bullets.
+
+Format:
+```
+## <Choice> (<who>, <time Toronto>)
+- **Picked:** what
+- **Why:** the reason that matters for the demo/rubric
+- **Considered:** alternatives and why not
+```
+
+---
+
+## Product: voice control tower for real AI agents (team, 11:10 AM)
+- **Picked:** a virtual office of 2–3 real Claude agents you supervise by voice; risky actions pause for spoken approval.
+- **Why:** human-in-the-loop approval is a real problem with agents today (Impact), and voice in the notch makes approving hands-free (Innovation). Real tokens and cost make it technical, not a mockup.
+- **Considered:** a voice to-do app or a voice dashboard of static data. Too common and nothing to show off technically.
+
+## Split into three parts: /server, /web, /mcp (team, 11:15 AM)
+- **Picked:** one backend as the source of truth; web UI and VoiceOS MCP server both talk only to it.
+- **Why:** three people can build in parallel with no merge conflicts, and voice and screen always show the same state.
+- **Considered:** MCP server running the agents itself. Simpler, but the web UI would then depend on Arham's laptop process.
+
+## Written API contract + fake data first (Nafay, 11:15 AM)
+- **Picked:** API.md plus `fixtures/agents.json`, frontends build against fakes until the server is live.
+- **Why:** nobody waits on the backend; swapping to the real server is one env var.
+- **Considered:** building the backend first. Would block web and voice until ~2 PM.
+
+## TypeScript / Node everywhere (Nafay, 11:15 AM)
+- **Picked:** Node 20 + TypeScript in all three folders.
+- **Why:** one language for the team; official SDKs exist for both Claude (`@anthropic-ai/sdk`) and MCP (`@modelcontextprotocol/sdk`); shared types for the Agent object.
+- **Considered:** Python (FastAPI). Fine for the server, but the web is JS anyway and two languages costs time.
+
+## Express for REST (Nafay, 11:15 AM)
+- **Picked:** Express.
+- **Why:** everyone knows it, zero setup, tons of examples. A hackathon is the wrong place to learn a framework.
+- **Considered:** Fastify (faster, but speed doesn't matter at 3 agents), Next.js API routes (would tie server to web).
+
+## WebSocket `/live` with `ws` (Nafay, 11:15 AM)
+- **Picked:** push updates over a plain WebSocket using the `ws` library, snapshot on connect then per-agent updates.
+- **Why:** the office has to feel alive: token counters ticking and a desk lighting up the instant an approval is needed. Polling looks laggy on stage.
+- **Considered:** polling (laggy), Server-Sent Events (would work, but WS is what everyone already knows), Socket.IO (extra weight we don't need).
+
+## Vite + React for the web app (Afeef, 11:15 AM)
+- **Picked:** Vite + React + TypeScript.
+- **Why:** instant dev server and hot reload; React makes "a desk per agent that re-renders on update" trivial. Design is 15 points, so fast iteration on UI matters.
+- **Considered:** Next.js (server rendering and routing we don't need), plain HTML/JS (state handling gets messy fast).
+
+## VoiceOS integration as an MCP server (Arham, 11:15 AM)
+- **Picked:** MCP server + `voiceos.integration.json`, tools are thin wrappers over the REST API.
+- **Why:** it's how VoiceOS integrations work: declared tools become voice-callable with results as notch cards. Thin wrappers keep all logic in one place.
+- **Considered:** none, this is the challenge requirement.
+
+## Voice tools and priority (team, 11:15 AM)
+- **Picked:** `approve_pending` > `office_status` > `agent_cost` > `pause_agent` > `assign_task`.
+- **Why:** approving by voice is the demo's key moment, so it ships first. `assign_task` is first to cut.
+- **Considered:** starting with `assign_task`. More impressive on paper, but the approval loop is the unique part.
+
+## `POST /approvals/next/approve|deny` shortcut (Nafay, 11:15 AM)
+- **Picked:** acts on the oldest pending approval.
+- **Why:** the user can just say "approve" without naming an agent, which is how people actually talk.
+- **Considered:** always requiring an agent name. More precise, worse voice UX.
+
+## Agents addressable by name (Nafay, 11:15 AM)
+- **Picked:** `:id` accepts the id or the name, case-insensitive.
+- **Why:** speech-to-text returns "Atlas", not `atlas-01`. Fewer failed voice commands on stage.
+- **Considered:** ids only, with the MCP server mapping names. Duplicates logic.
+
+## Manual agent loop with an approval gate (Nafay, 11:15 AM)
+- **Picked:** our own tool-use loop on the Claude Messages API; risky tools (`run_command`, `write_file`) pause on a promise until approve/deny.
+- **Why:** we need to stop *before* a tool runs and inject the human's answer ("deny, do X instead"). Owning the loop makes that easy, and we read real `usage` tokens each turn.
+- **Considered:** SDK tool runner or a hosted agent service. Less code, but harder to pause mid-loop exactly where we want for the demo.
+
+## Model: Claude Opus 5.5 (Nafay, 11:15 AM)
+- **Picked:** `claude-opus-5-5` (env `AGENT_MODEL` to override). Cost = $4 / 1M input + $20 / 1M output tokens.
+- **Why:** current default Claude model, strong at agentic tool use; real per-token pricing makes the cost tracking honest.
+- **Considered:** Claude Haiku 5.5 ($0.10 / $0.50, much cheaper and faster). Good fallback if demo latency or budget becomes a problem.
+
+## Ports 8787 (server) and 5173 (web) (Nafay, 11:15 AM)
+- **Picked:** 8787 for the server, Vite's default 5173 for web.
+- **Why:** avoids clashing with the usual 3000/8080 that other tools grab; fixed ports mean the MCP server and web app can hardcode a default.
+- **Considered:** 3000. Too often already in use.
+
+## Sandbox for agent commands (Nafay, 11:15 AM)
+- **Picked:** agents run commands only in a scratch directory with a whitelist, and only after approval.
+- **Why:** real agents running real commands on a laptop on stage must not break anything. Also a good pitch point on safety.
+- **Considered:** fake commands. Safer but loses "real agents", which is the technical story.

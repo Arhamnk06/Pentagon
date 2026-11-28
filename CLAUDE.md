@@ -27,7 +27,7 @@ VoiceOS (Mac notch)
 ```
 
 `/server` is the single source of truth. `/mcp` and `/web` never talk to each other, only to `/server`.
-**The contract between them is [API.md](./API.md).** Read it before writing any code that calls the server.
+**The contract between them is [API.md](./API.md).** Read it before writing any code that calls the server. Why we chose each piece is in [DECISIONS.md](./DECISIONS.md).
 
 ## Roles and folders
 
@@ -53,6 +53,7 @@ Voice tools (Arham), in priority order:
 5. **Never commit secrets.** `ANTHROPIC_API_KEY` goes in `server/.env` (gitignored).
 6. **Demo over polish.** If something isn't on the demo path, skip it. Prefer working and boring to clever and broken.
 7. Keep READMEs in your folder current with how to run your part (one command if possible).
+8. **Log decisions.** When you make a notable tech choice (new library, protocol, data shape, model, a cut or tradeoff), append an entry to [DECISIONS.md](./DECISIONS.md): what you picked, why, what else you considered, in 3 short bullets. It feeds the pitch.
 
 ## Stack defaults
 
