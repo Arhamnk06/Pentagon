@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { agentHue, fmtAgo, fmtCost, fmtTokens, plain, useAnimatedNumber } from "../format";
 import type { OfficeActions } from "../useOffice";
+import { Robot } from "./Robot";
 import type { Agent, AgentStatus } from "../types";
 
 const STATUS_LABEL: Record<AgentStatus, string> = {
@@ -55,7 +56,8 @@ export function Desk({ agent, now, actions }: Props) {
 
       <header className="desk__head">
         <div className="avatar" aria-hidden>
-          {agent.name.charAt(0)}
+          <span className="avatar__letter">{agent.name.charAt(0)}</span>
+          <Robot id={agent.id} hue={agentHue(agent.id)} status={agent.status} budgetHit={budgetHit} />
           <span className="avatar__light" />
         </div>
         <div className="desk__who">

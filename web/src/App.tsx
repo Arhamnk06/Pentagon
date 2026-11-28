@@ -44,6 +44,12 @@ export default function App() {
           </div>
         ) : (
           <section className="desks">
+            <div className="office-head">
+              <span className="office-head__eyebrow">Live office</span>
+              <h2>
+                They ask. <b>You answer.</b>
+              </h2>
+            </div>
             {agents.map((a) => (
               <Desk key={a.id} agent={a} now={now} actions={actions} />
             ))}
