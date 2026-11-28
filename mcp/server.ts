@@ -55,7 +55,7 @@ server.registerTool(
   {
     title: "Approve or deny an agent",
     description:
-      "Approve or deny an AI agent's pending request in the Pentagon office. Use when the user says approve, deny, yes go ahead, no, or 'deny, do X instead'. Put any instruction like 'do X instead' in note. Leave agent empty to act on the oldest pending request.",
+      "Approve or deny ONE pending request from an AI agent in the Pentagon office. Use when the user says approve, deny, yes go ahead, no, or 'deny, do X instead'. Put any instruction like 'do X instead' in note. Leave agent empty to act on the oldest pending request. Call it once per user command; only call it again for other agents if the user says 'approve all' or names them.",
     inputSchema: {
       decision: z.enum(["approve", "deny"]).describe("approve or deny"),
       note: z.string().optional().describe("Optional instruction passed to the agent, e.g. 'use npm run test:unit instead'"),
