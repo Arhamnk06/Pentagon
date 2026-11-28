@@ -24,6 +24,8 @@ interface Agent {
   pending_approval: PendingApproval | null;
   last_action: string | null;   // short human line, e.g. "Read package.json"
   updated_at: string;      // ISO timestamp
+  budget_usd: number | null;    // spending cap; the agent auto-pauses when cost_usd reaches it
+  queued_tasks: string[];       // tasks waiting for this agent, next first ("up next")
 }
 
 interface PendingApproval {
@@ -49,13 +51,17 @@ interface PendingApproval {
 | POST | `/agents/:id/deny` | `{ note?: string }` | `Agent` (agent is told "denied" + note, e.g. "do X instead") |
 | POST | `/agents/:id/pause` | | `Agent` |
 | POST | `/agents/:id/resume` | | `Agent` |
-| POST | `/tasks` | `{ agent_id?: string, prompt: string }` | `Agent` (no `agent_id` = first idle agent) |
+| POST | `/tasks` | `{ agent_id?: string, prompt: string }` | `Agent`. Idle agent starts now; a busy agent gets it as its **next** task (`queued_tasks[0]`). No `agent_id` = first idle agent, else the one with the shortest queue. |
+| POST | `/agents/:id/budget` | `{ usd: number \| null }` | `Agent`. Sets a spending cap. At the cap the agent pauses (`budget_hit` on `/live`); raising the cap above its cost resumes it. `null` removes it. |
+| POST | `/budget` | `{ usd: number \| null }` | `Agent[]`. Same cap for every agent. |
 | GET | `/rules` | | `Rule[]`, the "always allow" rules |
 | POST | `/rules` | `{ match: string, agent_id?: string }` | `Rule`. Future approvals whose action contains `match` (case-insensitive) are auto-approved, for that agent or any agent. Also releases anything already waiting that matches. |
 | DELETE | `/rules/:id` | | `Rule[]` |
 | POST | `/demo/reset` | | `Agent[]`: stops every agent, restores their projects, zeroes tokens/cost, restarts the demo tasks. Use before each rehearsal. |
 
-`Rule` = `{ id: "rule_1", agent_id: string | null, match: string, created_at: string, uses: number }`. `/demo/reset` clears all rules.
+`Rule` = `{ id: "rule_1", agent_id: string | null, match: string, created_at: string, uses: number }`. `/demo/reset` clears all rules, budgets and queued tasks.
+
+Costs are tiny on Haiku (a whole task is ~$0.001), so `cost_usd` has up to 8 decimals. Show it as cents or with 4+ decimals, and use small budgets in the demo (e.g. $0.002).
 
 Shortcut for voice: `POST /approvals/next/approve` and `POST /approvals/next/deny` (same body) act on the oldest pending approval, so "approve" works without naming an agent.
 
@@ -72,6 +78,7 @@ Errors: `{ "error": "message" }` with 404 (unknown agent), 409 (nothing pending 
 { "type": "log", "agent_id": "atlas", "text": "Ran npm test: 12 passed", "ts": "ISO" }
 { "type": "rules", "rules": [Rule, ...] }                           // on connect and whenever rules change
 { "type": "auto_approved", "agent_id": "nova", "action": "Run command: npm test", "rule": Rule }
+{ "type": "budget_hit", "agent_id": "nova", "budget_usd": 0.001, "cost_usd": 0.00104 }
 ```
 
 Clients should just replace the agent by `id` on `agent_update`. `approval_requested` and `log` are for toasts / an activity feed.

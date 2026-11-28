@@ -25,11 +25,12 @@ class Store extends EventEmitter {
   /** Bumped by reset; running loops compare against it and quit when it changes. */
   epoch = 0;
   rules: Rule[] = [];
+  private budgetPaused = new Set<string>();
   private ruleSeq = 1;
 
   load() {
     const list: Agent[] = JSON.parse(readFileSync(fixturePath, "utf8"));
-    for (const a of list) this.agents.set(a.id, { ...a, updated_at: now() });
+    for (const a of list) this.agents.set(a.id, { ...a, budget_usd: a.budget_usd ?? null, queued_tasks: a.queued_tasks ?? [], updated_at: now() });
     // Fixture approvals have no waiting loop; that's fine, resolve just clears them.
   }
 
@@ -64,8 +65,33 @@ class Store extends EventEmitter {
     const a = this.agents.get(id)!;
     const tIn = a.tokens_in + tokensIn;
     const tOut = a.tokens_out + tokensOut;
-    const cost = Math.round(((tIn / 1e6) * PRICE_IN + (tOut / 1e6) * PRICE_OUT) * 1e4) / 1e4;
-    return this.update(id, { tokens_in: tIn, tokens_out: tOut, cost_usd: cost });
+    // 8 decimals so tiny Haiku costs still add up; displays round further.
+    const cost = Math.round(((tIn / 1e6) * PRICE_IN + (tOut / 1e6) * PRICE_OUT) * 1e8) / 1e8;
+    const updated = this.update(id, { tokens_in: tIn, tokens_out: tOut, cost_usd: cost });
+    this.checkBudget(id);
+    return updated;
+  }
+
+  /** Set (or clear with null) an agent's spending cap. Pauses at once if it's already over. */
+  setBudget(id: string, usd: number | null) {
+    const a = this.update(id, { budget_usd: usd });
+    this.log(id, usd === null ? "Budget removed" : `Budget set to $${usd}`);
+    // Paused by its old budget and now under the new one: carry on.
+    if (this.budgetPaused.has(id) && a.status === "paused" && (usd === null || a.cost_usd < usd)) {
+      this.budgetPaused.delete(id);
+      this.resume(id);
+    }
+    this.checkBudget(id);
+    return a;
+  }
+
+  private checkBudget(id: string) {
+    const a = this.agents.get(id)!;
+    if (a.budget_usd === null || a.cost_usd < a.budget_usd || a.status === "paused") return;
+    this.update(id, { status: "paused" });
+    this.budgetPaused.add(id);
+    this.log(id, `Hit its $${a.budget_usd} budget, paused. Raise the budget to continue.`);
+    this.emitLive({ type: "budget_hit", agent_id: id, budget_usd: a.budget_usd, cost_usd: a.cost_usd });
   }
 
   addRule(match: string, agentId: string | null): Rule {
@@ -128,6 +154,7 @@ class Store extends EventEmitter {
   /** Stop every loop: bump the epoch and release anything awaiting an approval or a resume. */
   cancelAll() {
     this.epoch++;
+    this.budgetPaused.clear();
     for (const [, w] of this.waiters) w({ decision: "deny", note: "reset" });
     for (const [, r] of this.resumeWaiters) r();
     this.waiters.clear();
@@ -150,6 +177,7 @@ class Store extends EventEmitter {
     this.update(id, { status });
     this.resumeWaiters.get(id)?.();
     this.resumeWaiters.delete(id);
+    this.emit("resumed", id);
     return a;
   }
 
@@ -175,7 +203,7 @@ class Store extends EventEmitter {
       waiting: l.filter((a) => a.status === "waiting").length,
       tokens_in: sum((a) => a.tokens_in),
       tokens_out: sum((a) => a.tokens_out),
-      cost_usd: Math.round(sum((a) => a.cost_usd) * 1e4) / 1e4,
+      cost_usd: Math.round(sum((a) => a.cost_usd) * 1e8) / 1e8,
     };
   }
 }

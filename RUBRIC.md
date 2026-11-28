@@ -10,6 +10,7 @@ What earns it: real agents, real integration, it works live.
 - ✅ Live system: REST + WebSocket, three clients (VoiceOS, web, curl) on one source of truth. [all]
 - ✅ VoiceOS integration as an MCP server with a manifest, ASR vocabulary, confirm cards. [Arham]
 - ✅ Agents keep working through a queue of 3 tasks each, so the demo never goes quiet. `POST /demo/reset` restarts it identically. [Nafay]
+- ✅ "Always allow" rules, voice-assigned tasks that queue on busy agents, and per-agent budgets that auto-pause. [Nafay; voice + UI hookup: Arham, Afeef]
 - ☐ Verify the real-Haiku deny moment once ("deny, only run the signup tests"). [Nafay]
 - ☐ End-to-end voice test on the live server: say "approve" → desk changes. [Arham + Nafay]
 - ☐ Codespace idle timeout set to 240 min so the server can't sleep mid-demo. [Nafay]

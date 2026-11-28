@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { store } from "./store.js";
 import { startMock, resetMock } from "./mock.js";
-import { startAgents, resetAgents, MODEL, lastServedModel } from "./agents.js";
+import { startAgents, resetAgents, enqueueTask, MODEL, lastServedModel } from "./agents.js";
 import type { LiveMessage } from "./types.js";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -103,19 +103,41 @@ app.post("/agents/:id/resume", (req, res) => {
   res.json(store.resume(a.id));
 });
 
+// Assign a task. Idle agent: starts now. Busy agent (real mode): queued as its next task.
+// No agent_id: first idle agent, else the agent with the shortest queue.
 app.post("/tasks", (req, res) => {
   const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
   if (!prompt) return res.status(400).json({ error: "prompt is required" });
   let a;
   if (req.body.agent_id) {
-    a = agentOr404({ ...req, params: { id: req.body.agent_id } } as unknown as Request, res);
-    if (!a) return;
-    if (a.status !== "idle") return res.status(409).json({ error: `${a.name} is busy (${a.status})` });
+    a = store.find(String(req.body.agent_id));
+    if (!a) return res.status(404).json({ error: `No agent called "${req.body.agent_id}"` });
   } else {
-    a = store.list().find((x) => x.status === "idle");
-    if (!a) return res.status(409).json({ error: "No idle agent right now" });
+    a = store.list().find((x) => x.status === "idle") ?? [...store.list()].sort((x, y) => x.queued_tasks.length - y.queued_tasks.length)[0];
   }
-  res.json(store.assignTask(a.id, prompt));
+  if (a.status === "idle") return res.json(store.assignTask(a.id, prompt));
+  if (MOCK) return res.status(409).json({ error: `${a.name} is busy (${a.status})` });
+  res.json(enqueueTask(a.id, prompt));
+});
+
+// Budgets: auto-pause an agent when its cost reaches the cap.
+const budgetValue = (req: Request): number | null | undefined => {
+  const v = req.body?.usd;
+  if (v === null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : undefined;
+};
+app.post("/agents/:id/budget", (req, res) => {
+  const a = agentOr404(req, res);
+  if (!a) return;
+  const usd = budgetValue(req);
+  if (usd === undefined) return res.status(400).json({ error: "usd must be a positive number, or null to remove the budget" });
+  res.json(store.setBudget(a.id, usd));
+});
+app.post("/budget", (req, res) => {
+  const usd = budgetValue(req);
+  if (usd === undefined) return res.status(400).json({ error: "usd must be a positive number, or null to remove the budget" });
+  res.json(store.list().map((a) => store.setBudget(a.id, usd)));
 });
 
 // Demo helper: stop all agents, restore their projects, zero the counters, start the demo tasks again.

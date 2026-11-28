@@ -38,7 +38,17 @@ export const DEMO_TASKS: Record<string, string[]> = {
   ],
 };
 const NEXT_TASK_DELAY_MS = Number(process.env.NEXT_TASK_DELAY_MS ?? 4000);
-const queues = new Map<string, string[]>(); // remaining demo tasks per agent
+// Remaining tasks live on the agent itself (agent.queued_tasks) so /web and /mcp can show "up next".
+const queueOf = (id: string) => store.agents.get(id)?.queued_tasks ?? [];
+const setQueue = (id: string, q: string[]) => store.update(id, { queued_tasks: q });
+
+/** Add a task for a busy agent. `front` puts it next in line (voice-assigned tasks jump the queue). */
+export function enqueueTask(id: string, prompt: string, front = true) {
+  const q = queueOf(id);
+  setQueue(id, front ? [prompt, ...q] : [...q, prompt]);
+  store.log(id, `Queued: ${prompt.length > 60 ? prompt.slice(0, 59) + "…" : prompt}`);
+  return store.agents.get(id)!;
+}
 
 let client: Anthropic | undefined; // created lazily, after server/.env is loaded
 
@@ -239,32 +249,40 @@ If the human denies something and gives an instruction, your very next step must
   } finally {
     if (store.epoch === epoch) {
       running.delete(id);
-      store.update(id, { status: "idle", current_task: null, pending_approval: null });
-      const next = queues.get(id)?.shift();
-      if (next)
-        setTimeout(() => {
-          const a = store.agents.get(id);
-          if (store.epoch === epoch && a?.status === "idle") store.assignTask(id, next);
-        }, NEXT_TASK_DELAY_MS);
+      const a = store.agents.get(id)!;
+      const overBudget = a.budget_usd !== null && a.cost_usd >= a.budget_usd;
+      store.update(id, { status: overBudget ? "paused" : "idle", current_task: null, pending_approval: null });
+      setTimeout(() => startNext(id, epoch), NEXT_TASK_DELAY_MS);
     }
   }
+}
+
+/** Start the agent's next queued task if it's idle. */
+function startNext(id: string, epoch = store.epoch) {
+  const a = store.agents.get(id);
+  if (store.epoch !== epoch || a?.status !== "idle" || running.get(id) === epoch) return;
+  const [next, ...rest] = queueOf(id);
+  if (!next) return;
+  setQueue(id, rest);
+  store.assignTask(id, next);
 }
 
 function startDemo() {
   // Fresh numbers: real mode only shows real tokens.
   for (const a of store.list())
     store.update(a.id, { status: "idle", current_task: null, pending_approval: null, tokens_in: 0, tokens_out: 0, cost_usd: 0, last_action: null });
-  queues.clear();
+  for (const a of store.list()) store.update(a.id, { queued_tasks: [], budget_usd: null });
   if (process.env.AUTOSTART !== "0")
     for (const [id, [first, ...rest]] of Object.entries(DEMO_TASKS))
       if (store.agents.has(id)) {
-        queues.set(id, rest);
+        setQueue(id, rest);
         void runAgent(id, first);
       }
 }
 
 export function startAgents() {
   store.on("task", (id: string, prompt: string) => void runAgent(id, prompt));
+  store.on("resumed", (id: string) => startNext(id)); // e.g. resumed after a budget pause
   startDemo();
 }
 

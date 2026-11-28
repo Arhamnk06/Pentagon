@@ -20,6 +20,8 @@ export interface Agent {
   pending_approval: PendingApproval | null;
   last_action: string | null;
   updated_at: string;
+  budget_usd: number | null; // auto-pause when cost_usd reaches this; null = no limit
+  queued_tasks: string[]; // tasks waiting for this agent, next first
 }
 
 export type Decision = { decision: "approve" | "deny"; note?: string };
@@ -39,4 +41,5 @@ export type LiveMessage =
   | { type: "approval_requested"; agent_id: string; approval: PendingApproval }
   | { type: "log"; agent_id: string; text: string; ts: string }
   | { type: "rules"; rules: Rule[] }
-  | { type: "auto_approved"; agent_id: string; action: string; rule: Rule };
+  | { type: "auto_approved"; agent_id: string; action: string; rule: Rule }
+  | { type: "budget_hit"; agent_id: string; budget_usd: number; cost_usd: number };

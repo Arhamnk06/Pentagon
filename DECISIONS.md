@@ -175,3 +175,13 @@ Format:
 - **Picked:** approve with `always: true` (or `POST /rules`) creates a rule; later approvals whose action contains the rule's text are auto-approved and logged as "Auto-approved by rule". Reset clears rules.
 - **Why:** answers the obvious judge question, "won't I still be approving all day?". Trust grows over time, like with a new employee, and you set it by voice.
 - **Considered:** an AI risk score deciding what to auto-approve (opaque, harder to explain on stage), and a settings page (not voice).
+
+## Voice-assigned tasks jump the queue (Nafay, 12:55 PM)
+- **Picked:** `POST /tasks` on a busy agent puts the task first in its `queued_tasks` instead of refusing; it starts as soon as the current task ends.
+- **Why:** on stage every agent is always busy, so "Atlas, add a logout function" must work anyway, and the desk can show "Up next".
+- **Considered:** interrupting the current task (messy half-done work), or refusing with "busy" (kills the voice moment).
+
+## Per-agent budgets (Nafay, 12:55 PM)
+- **Picked:** `budget_usd` per agent; at the cap the agent auto-pauses and `/live` sends `budget_hit`; raising the cap resumes it.
+- **Why:** cost control is the business pitch: you can't let AI agents spend without limits. Voice makes it "give Nova one more cent".
+- **Considered:** a single team-wide budget only (less visual), or hard-stopping the task (loses work).
