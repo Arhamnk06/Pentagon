@@ -20,6 +20,17 @@ const TILE_H = 0.34;
 const CARD_Y = 2.7; // card anchor height above the tile
 const HAZE = 0xf2dcc0;
 
+/** Camera + light knobs. Exposed on window.__pentagonScene in dev for live tuning. */
+const TUNE = {
+  zoomOut: 1.3, // multiplies the fit distance
+  targetY: 4.2, // higher = tiles sit lower on screen
+  elev: 0.42, // camera pitch in radians
+  exposure: 0.85,
+  hemi: 0.55,
+  sun: 2.4,
+  fov: 34,
+};
+
 const STATUS_COLOR: Record<AgentStatus, number> = {
   working: 0x22c55e,
   waiting: 0xef4444,
@@ -150,7 +161,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = TUNE.exposure;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.className = "scene__canvas";
     wrap.prepend(renderer.domElement);
@@ -160,11 +171,12 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
-    const target = new THREE.Vector3(0, 2.6, 0);
+    const camera = new THREE.PerspectiveCamera(TUNE.fov, 1, 0.1, 200);
+    const target = new THREE.Vector3(0, TUNE.targetY, 0);
 
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0xe7c9a0, 0.85));
-    const sun = new THREE.DirectionalLight(0xfff4e0, 2.1);
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0xe7c9a0, TUNE.hemi);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xfff4e0, TUNE.sun);
     sun.position.set(-6, 14, 9);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -231,7 +243,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     agentsRef.current.forEach((a, i) => {
       const center = slot(i, n);
       const c = robotColor(a.id, agentHue(a.id));
-      const color = new THREE.Color().setHSL(c.h / 360, c.s / 100, c.l / 100);
+      const color = new THREE.Color().setHSL(c.h / 360, Math.min(1, c.s / 100 + 0.05), (c.l - 8) / 100);
 
       const tile = hexTile(HEX_R, TILE_H, [tileSide, tileTop, tileSide]);
       tile.position.copy(center).setY(TILE_H / 2);
@@ -282,7 +294,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       // pull back far enough that every agent tile fits across the screen
       const span = SPACING * (n - 1) + HEX_R * 2 + 2.5;
       const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-      dist = Math.max(16, span / 2 / tanH);
+      dist = Math.max(16, span / 2 / tanH) * TUNE.zoomOut;
     };
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
@@ -297,7 +309,8 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
 
       // slow drifting camera, the way a strategy game idles
       const yaw = Math.PI / 4 + Math.sin(t * 0.08) * 0.06;
-      const elev = 0.52 + Math.sin(t * 0.11) * 0.015;
+      const elev = TUNE.elev + Math.sin(t * 0.11) * 0.015;
+      target.y = TUNE.targetY;
       camera.position.set(
         target.x + Math.sin(yaw) * Math.cos(elev) * dist,
         target.y + Math.sin(elev) * dist,
@@ -338,6 +351,19 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       raf = requestAnimationFrame(tick);
     };
     tick();
+
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>).__pentagonScene = {
+        TUNE,
+        apply: () => {
+          renderer.toneMappingExposure = TUNE.exposure;
+          hemi.intensity = TUNE.hemi;
+          sun.intensity = TUNE.sun;
+          camera.fov = TUNE.fov;
+          resize();
+        },
+      };
+    }
 
     return () => {
       cancelAnimationFrame(raf);

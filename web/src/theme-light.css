@@ -205,7 +205,7 @@ html[data-theme="light"] .empty h2 { font-weight: 300; font-size: 30px; letter-s
   background: linear-gradient(180deg, #8fbfe8 0%, #c7ddf0 26%, #ead9c3 46%, #f2dcc0 60%, #e8c79d 100%);
 }
 .scene__canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
-.scene__head { position: absolute; top: 20px; left: 28px; z-index: 2; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+.scene__head { position: absolute; bottom: 22px; left: 28px; z-index: 2; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
 .scene__head .office-head__eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: #0f172a; opacity: 0.6; }
 .scene__head h2 { margin: 0; font-size: 36px; font-weight: 300; letter-spacing: -0.035em; color: #0f172a; }
 .scene__head h2 b { font-weight: 700; }
