@@ -9,7 +9,9 @@ import { store } from "./store.js";
 // (server/workspace/<id>, copied from server/seed) and must get human approval
 // before writing a file or running a command.
 
-const MODEL = process.env.AGENT_MODEL ?? "claude-haiku-5-5";
+export const MODEL = process.env.AGENT_MODEL ?? "claude-haiku-5-5";
+/** Model the API actually answered with on the latest call (proof for the demo). */
+export let lastServedModel: string | null = null;
 const EFFORT = (process.env.AGENT_EFFORT ?? "low") as "low" | "medium" | "high";
 const MAX_STEPS = Number(process.env.AGENT_MAX_STEPS ?? 15);
 const SERVER_DIR = fileURLToPath(new URL("..", import.meta.url));
@@ -169,6 +171,7 @@ If the human denies something, follow their instruction instead. When done, repl
         // Server-side refusal fallback exists for Opus/Sonnet/Fable, not Haiku.
         ...(MODEL.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
       });
+      lastServedModel = res.model;
       store.addUsage(id, res.usage.input_tokens, res.usage.output_tokens);
       messages.push({ role: "assistant", content: res.content });
 

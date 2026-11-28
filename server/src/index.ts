@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { store } from "./store.js";
 import { startMock } from "./mock.js";
-import { startAgents } from "./agents.js";
+import { startAgents, MODEL, lastServedModel } from "./agents.js";
 import type { LiveMessage } from "./types.js";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -24,7 +24,9 @@ const agentOr404 = (req: Request, res: Response) => {
 };
 const note = (req: Request) => (typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim() : undefined);
 
-app.get("/", (_req, res) => res.json({ ok: true, mock: MOCK, docs: "see API.md" }));
+app.get("/", (_req, res) =>
+  res.json({ ok: true, mock: MOCK, model: MOCK ? null : MODEL, last_served_model: MOCK ? null : lastServedModel, docs: "see API.md" }),
+);
 app.get("/agents", (_req, res) => res.json(store.list()));
 app.get("/agents/:id", (req, res) => {
   const a = agentOr404(req, res);
