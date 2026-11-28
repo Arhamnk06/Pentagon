@@ -1,0 +1,8 @@
+{
+  "name": "team-website",
+  "private": true,
+  "scripts": {
+    "test": "node check.js"
+  },
+  "type": "module"
+}

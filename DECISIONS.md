@@ -190,3 +190,8 @@ Format:
 - **Picked:** `approve_pending` gets `always`; new `allow_always` (POST /rules) and `set_budget` (budget routes); `assign_task` shows "Queued for Atlas" when the agent is busy. Costs under a cent are shown and spoken in cents.
 - **Why:** "approve and always allow that" and "give Pixel a fifth of a cent" are natural spoken commands and make the trust and cost story visible live.
 - **Considered:** leaving them web-only. Weaker demo: the whole point is hands-free control.
+
+## Video demo: agents build a real website (team, 1:10 PM)
+- **Picked:** a "site" preset where all three agents build one small website together (HTML/CSS/JS, no frameworks), served live at `/site/`; the user directs them by voice and the video ends by opening the finished site.
+- **Why:** judges see a tangible result built by voice in minutes, not just approvals of invisible test runs. The recorded video lets us retake bad moments.
+- **Considered:** keeping the signup demo (less visual), or letting agents use React/npm installs (slow, more can break, needs network in the sandbox).

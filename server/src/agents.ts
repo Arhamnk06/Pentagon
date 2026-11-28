@@ -15,12 +15,33 @@ export let lastServedModel: string | null = null;
 const EFFORT = (process.env.AGENT_EFFORT ?? "low") as "low" | "medium" | "high";
 const MAX_STEPS = Number(process.env.AGENT_MAX_STEPS ?? 15);
 const SERVER_DIR = fileURLToPath(new URL("..", import.meta.url));
-const SEED = path.join(SERVER_DIR, "seed");
-const WORKSPACES = path.join(SERVER_DIR, "workspace");
+export const WORKSPACES = path.join(SERVER_DIR, "workspace");
+/** Where the "site" preset's shared project lives; served at /site/. */
+export const SITE_DIR = path.join(WORKSPACES, "site");
 
-// What each agent works on, in order. The first task starts when the server starts (or on reset);
-// each next one starts a few seconds after the previous finishes, so the office never goes quiet.
-export const DEMO_TASKS: Record<string, string[]> = {
+// Two demo presets:
+// - "signup": each agent has its own copy of a tiny signup service with failing tests (server/seed).
+// - "site":   all three agents build ONE small website together in a shared folder (server/seed-site),
+//             served live at /site/ so the demo can open what they built.
+export type Preset = "signup" | "site";
+export let preset: Preset = process.env.DEMO_PRESET === "site" ? "site" : "signup";
+export let siteTheme = process.env.SITE_THEME ?? "a cozy neighborhood coffee shop called Bean There";
+
+const siteTasks = (theme: string): Record<string, string[]> => ({
+  pixel: [
+    `Build index.html: a one-page website for ${theme}. Include a hero section with an h1 and a tagline, a short section of 3 highlights or menu items, and an order form with id="order-form" containing a name field, an email field (type="email"), a dropdown of options, and a submit button. Link style.css in the head and app.js at the end of the body. Plain HTML only.`,
+    `Write style.css for index.html: a warm, modern design that fits ${theme}. Centered layout, a nice system font stack, rounded cards, a styled form and button, and it should look good on a phone too.`,
+  ],
+  atlas: [
+    `Write app.js for the website (plain JavaScript, no libraries). When the form with id "order-form" is submitted: prevent the page reload, check the name is filled in and the email looks valid, show a short error under the form if not, otherwise replace the form with a friendly thank-you message that uses the person's name. Pixel is writing index.html at the same time, so read it first if it exists.`,
+  ],
+  nova: [
+    "Run `npm test` to check the website, then report in one or two sentences what's missing or broken. Don't change any files.",
+    "Run `npm test` again and report whether the website passes all checks now. If something still fails, say who should fix it (Pixel does index.html and style.css, Atlas does app.js).",
+  ],
+});
+
+const SIGNUP_TASKS: Record<string, string[]> = {
   atlas: [
     "Add input validation to signup() in src/signup.js: reject invalid email formats with an 'Invalid email' error and passwords shorter than 8 characters with a 'Password too short' error.",
     "Make the duplicate-email check in src/signup.js ignore letter case, so Ana@Example.com and ana@example.com count as the same user.",
@@ -37,6 +58,7 @@ export const DEMO_TASKS: Record<string, string[]> = {
     "Write docs/signup.md: a five-line guide to calling signup(), including the errors it can throw.",
   ],
 };
+const demoTasks = () => (preset === "site" ? siteTasks(siteTheme) : SIGNUP_TASKS);
 const NEXT_TASK_DELAY_MS = Number(process.env.NEXT_TASK_DELAY_MS ?? 4000);
 // Remaining tasks live on the agent itself (agent.queued_tasks) so /web and /mcp can show "up next".
 const queueOf = (id: string) => store.agents.get(id)?.queued_tasks ?? [];
@@ -100,10 +122,10 @@ const tools: Anthropic.Beta.BetaTool[] = [
 const ALLOWED_COMMANDS = /^(npm (test|run \w[\w:-]*|t)|node(\s|$)|git (status|diff|log)|ls|dir|cat |type |echo )/;
 
 function sandbox(id: string) {
-  const dir = path.join(WORKSPACES, id);
+  const dir = preset === "site" ? SITE_DIR : path.join(WORKSPACES, id);
   if (!existsSync(dir)) {
     mkdirSync(WORKSPACES, { recursive: true });
-    cpSync(SEED, dir, { recursive: true });
+    cpSync(path.join(SERVER_DIR, preset === "site" ? "seed-site" : "seed"), dir, { recursive: true });
   }
   return dir;
 }
@@ -187,7 +209,7 @@ export async function runAgent(id: string, task: string) {
   };
   const agent = store.agents.get(id)!;
   const root = sandbox(id);
-  const system = `You are ${agent.name}, a ${agent.role} on a small software team, working in a sandboxed Node.js project. A human supervises you by voice.
+  const system = `You are ${agent.name}, a ${agent.role} on a small software team, working in a small sandboxed project${preset === "site" ? " (a website the whole team builds together; teammates: Pixel = index.html and style.css, Atlas = app.js, Nova = testing)" : ""}. A human supervises you by voice.
 Work in a few focused steps. Read before you change things. Writing files and running commands need the human's approval: give a short, plain-English reason, since it is read aloud.
 If the human denies something and gives an instruction, your very next step must follow that instruction. When done, reply with one short sentence summarizing what you did.`;
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: task }];
@@ -273,7 +295,7 @@ function startDemo() {
     store.update(a.id, { status: "idle", current_task: null, pending_approval: null, tokens_in: 0, tokens_out: 0, cost_usd: 0, last_action: null });
   for (const a of store.list()) store.update(a.id, { queued_tasks: [], budget_usd: null });
   if (process.env.AUTOSTART !== "0")
-    for (const [id, [first, ...rest]] of Object.entries(DEMO_TASKS))
+    for (const [id, [first, ...rest]] of Object.entries(demoTasks()))
       if (store.agents.has(id)) {
         setQueue(id, rest);
         void runAgent(id, first);
@@ -287,7 +309,9 @@ export function startAgents() {
 }
 
 /** Stop everything, wipe the sandboxes back to the seed project, zero the counters, start the demo tasks again. */
-export function resetAgents() {
+export function resetAgents(opts: { preset?: Preset; theme?: string } = {}) {
+  if (opts.preset) preset = opts.preset;
+  if (opts.theme) siteTheme = opts.theme;
   store.cancelAll();
   running.clear();
   rmSync(WORKSPACES, { recursive: true, force: true });
