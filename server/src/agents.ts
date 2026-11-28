@@ -49,24 +49,27 @@ const roomTheme = () => (/escape/i.test(siteTheme) && !/^\s*(an? )?escape room\W
 
 const escapeTasks = (theme: string): Record<string, string[]> => ({
   pixel: [
-    `Build index.html: a one-page escape room game, ${theme}. Use exactly this structure (plain HTML, no inline scripts or styles):
-- <header class="hero">: a small line <p class="eyebrow">An escape room</p>, an <h1> with the room's name, and <p class="story"> with a 2-3 sentence story (the player is locked in and must open 3 locks to escape).
-- <section class="clues">: an <h2>Clues</h2> and a <div class="clue-grid"> holding 3 <article class="clue"> cards. Each card: <div class="clue-icon"> with one emoji, an <h3> title, and a <p> with the clue. The clues must lead to these codes: lock 1 = 714 (e.g. a clock stopped at 7:14), lock 2 = 305 (e.g. 3 books, 0 candles, 5 keys: count in that order), lock 3 = 926 (e.g. a portrait dated 1926, last three digits).
-- <section class="vault">: an <h2>The Door</h2> and a <div class="lock-row"> with 3 <div class="lock"> elements, id="lock-1", id="lock-2", id="lock-3". Each lock contains <span class="lock-icon">🔒</span><span class="lock-label">Lock 1</span> (2, 3).
-- Then <div class="console"> with <input id="code-input" placeholder="Enter a 3-digit code" autocomplete="off"> and <button id="code-submit">Try code</button>, and below it <div id="message" aria-live="polite"></div>.
+    `Build index.html: a small, clean escape room web game, ${theme}. It should look like a modern web app (think a polished puzzle game UI), all on one screen. Use exactly this structure (plain HTML, no inline scripts or styles):
+- <main class="game">, a single centered card that holds everything:
+- <header class="game-header">: an <h1> with the room's name, a one-sentence <p class="story"> (you're locked in, open 3 locks to escape), and <div id="progress" class="progress">0 / 3 unlocked</div>.
+- <div class="lock-row"> with 3 <div class="lock"> elements, id="lock-1", id="lock-2", id="lock-3". Each lock contains <span class="lock-icon">🔒</span><span class="lock-label">Lock 1</span> (2, 3).
+- <ol class="clues"> with 3 short one-line clues, one per lock, that lead to these codes: lock 1 = 714 (e.g. a clock stopped at 7:14), lock 2 = 305 (e.g. 3 books, 0 candles, 5 keys: count in that order), lock 3 = 926 (e.g. a portrait dated 1926, last three digits).
+- <form class="console" id="code-form"> with <input id="code-input" placeholder="Enter a 3-digit code" autocomplete="off" inputmode="numeric"> and <button id="code-submit" type="submit">Unlock</button>, then <div id="message" aria-live="polite"></div>.
 Link the stylesheet with exactly <link rel="stylesheet" href="style.css"> in the head and the script with exactly <script src="app.js"></script> at the end of the body (relative paths, no leading slash).`,
-    `Write style.css for index.html, a polished, atmospheric game look for ${theme}:
-- Palette as CSS variables: near-black warm background (#14100c) with a soft radial candle glow at the top, parchment text (#efe3c8), antique gold accent (#d4a24c), green for unlocked (#4ade80).
-- Headings in a serif (Georgia, "Times New Roman", serif), body in a clean system sans font. Max width about 960px, centered, generous spacing.
-- .hero: centered, big h1 (about 3.5rem) in gold with a subtle text-shadow glow; .eyebrow small, uppercase, letter-spaced.
-- .clue-grid: 3 equal columns (CSS grid, 1 column under 700px). .clue: dark translucent card, thin gold border at low opacity, rounded 16px, padding, soft shadow, lifts slightly on hover; .clue-icon about 2rem.
-- .lock-row: 3 locks side by side, centered. .lock: about 140px square, rounded, dark metal gradient, gold border, .lock-icon about 3rem, .lock-label small uppercase. .lock.open: green border, green glow box-shadow, slight scale-up with a transition.
-- .console: input and button in one row; big rounded input with a gold focus ring; the button gold with dark text, bold, hover brighten.
-- #message: large (about 1.5rem), centered, min-height so the layout doesn't jump. body.escaped #message: huge (about 3rem) gold text with a pulsing glow animation (@keyframes), and body.escaped .lock-row gets a green glow.
-It must look great on a laptop screen and fine on a phone.`,
+    `Write style.css for index.html: a clean, modern web-app look with a game feel, for ${theme}. Keep it simple and polished:
+- CSS variables: dark background (#0f1115) with a subtle radial gradient, card surface (#181b22), text (#e8eaf0), muted text (#9aa3b2), accent (#f5b942), success green (#34d399), error red (#f87171).
+- System font stack (Inter, -apple-system, Segoe UI, Roboto, sans-serif). body: full viewport height, flex-centered.
+- .game: one card, max-width 560px, width 100%, padding 32px, border-radius 20px, 1px border rgba(255,255,255,.08), big soft shadow.
+- h1 about 2rem, bold; .story muted; .progress a small pill badge (accent text, accent border at low opacity).
+- .lock-row: 3 equal squares in a grid with a gap. .lock: rounded 16px, surface slightly lighter than the card, border, centered column, .lock-icon 2.5rem, .lock-label small muted uppercase, transition. .lock.open: green border, green glow box-shadow, scale(1.05), label green.
+- .clues: compact numbered list, muted, small.
+- .console: input and button in one row (input flexes). Input: dark, rounded 12px, 48px tall, accent focus ring. Button: accent background, dark text, bold, rounded 12px, hover brighter, active pressed.
+- #message: min-height 1.5em, centered, bold; class "error" makes it red, class "success" green.
+- body.escaped .game: green border and green glow; body.escaped #message: big (2rem) green text with a short pop animation (@keyframes).
+Make sure it looks great on a laptop screen and fine on a phone.`,
   ],
   atlas: [
-    `Write app.js for the escape room game (plain JavaScript, no libraries). The codes, in order: lock 1 = "714", lock 2 = "305", lock 3 = "926". When the button #code-submit is clicked, or Enter is pressed in #code-input: if the trimmed code opens the next locked lock, add the class "open" to that lock (#lock-1, #lock-2, #lock-3), set its .lock-icon text to "🔓" and its .lock-label text to "Unlocked", and show a short success line in #message (e.g. "Click! Lock 1 opens."); otherwise show "Wrong code, try again." in #message. Clear the input and keep focus on it after each try. When all 3 locks are open, add the class "escaped" to document.body and show "You escaped!" in #message. Pixel is writing index.html at the same time, so read it first if it exists.`,
+    `Write app.js for the escape room game (plain JavaScript, no libraries). The codes, in order: lock 1 = "714", lock 2 = "305", lock 3 = "926". On submit of the form #code-form (prevent the page reload): if the trimmed value of #code-input opens the next locked lock, add the class "open" to that lock (#lock-1, #lock-2, #lock-3), set its .lock-icon text to "🔓" and its .lock-label to "Unlocked", update #progress to "N / 3 unlocked", and show a short success line in #message with class "success"; otherwise show "Wrong code, try again." in #message with class "error". Clear the input and keep focus on it after each try. When all 3 locks are open, add the class "escaped" to document.body and show "You escaped! 🎉" in #message. Pixel is writing index.html at the same time, so read it first if it exists.`,
   ],
   nova: [
     "Run `npm test` to check the escape room game, then report in one or two sentences what's missing or broken. Don't change any files.",
