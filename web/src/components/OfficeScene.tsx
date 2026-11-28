@@ -174,33 +174,73 @@ function buildHouse(roofColor: THREE.Color) {
   return { group: g, windows: windowMat, stages, setStage, flag };
 }
 
+/** A sleek humanoid robot: white shell, accent panels in the agent's color, dark joints, glowing visor. */
 function buildMech(color: THREE.Color) {
-  const body = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.8 });
-  const visorMat = new THREE.MeshPhysicalMaterial({ color: 0x0b1020, roughness: 0.05, metalness: 0.4, clearcoat: 1 });
+  const shell = new THREE.MeshPhysicalMaterial({ color: 0xf5f7fa, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.15 });
+  const accent = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.9 });
+  const joint = new THREE.MeshStandardMaterial({ color: 0x2b3240, roughness: 0.45, metalness: 0.4 });
+  const visorMat = new THREE.MeshPhysicalMaterial({ color: 0x070b14, roughness: 0.05, metalness: 0.5, clearcoat: 1 });
   const eyes = new THREE.MeshStandardMaterial({ color: 0x7df9ff, emissive: 0x7df9ff, emissiveIntensity: 2.4 });
   const g = new THREE.Group();
-  mk(new THREE.CapsuleGeometry(0.11, 0.3, 4, 10), M.red, g, -0.18, 0.25, 0);
-  mk(new THREE.CapsuleGeometry(0.11, 0.3, 4, 10), M.red, g, 0.18, 0.25, 0);
-  mk(new THREE.CapsuleGeometry(0.34, 0.3, 8, 18), body, g, 0, 0.85, 0);
-  mk(new THREE.CapsuleGeometry(0.09, 0.3, 4, 10), M.white, g, -0.46, 0.9, 0).rotation.z = -0.15;
+
+  const limb = (parent: THREE.Object3D, upperMat: THREE.Material, r: number, len: number, footed: boolean) => {
+    // upper segment, knee/elbow, lower segment, hand/foot; pivot is the group's origin
+    mk(new THREE.CapsuleGeometry(r, len, 6, 14), upperMat, parent, 0, -len / 2 - r * 0.6, 0);
+    mk(new THREE.SphereGeometry(r * 0.95, 14, 10), joint, parent, 0, -len - r * 1.2, 0);
+    mk(new THREE.CapsuleGeometry(r * 0.9, len, 6, 14), shell, parent, 0, -len * 1.5 - r * 1.9, 0);
+    if (footed) mk(new THREE.BoxGeometry(r * 2.1, r * 1.0, r * 3.6), joint, parent, 0, -len * 2 - r * 3.0, r * 0.8);
+    else mk(new THREE.SphereGeometry(r * 1.05, 14, 10), joint, parent, 0, -len * 2 - r * 2.7, 0);
+  };
+
+  // legs (pivot at the hip)
+  const legL = new THREE.Group();
+  legL.position.set(-0.13, 0.95, 0);
+  limb(legL, accent, 0.085, 0.3, true);
+  g.add(legL);
+  const legR = new THREE.Group();
+  legR.position.set(0.13, 0.95, 0);
+  limb(legR, accent, 0.085, 0.3, true);
+  g.add(legR);
+
+  // pelvis, torso, chest plate with a light strip
+  mk(new THREE.CapsuleGeometry(0.12, 0.2, 6, 14), joint, g, 0, 1.0, 0).rotation.z = Math.PI / 2;
+  const torso = mk(new THREE.CapsuleGeometry(0.2, 0.3, 8, 20), shell, g, 0, 1.33, 0);
+  torso.scale.set(1.15, 1, 0.82);
+  mk(new THREE.BoxGeometry(0.28, 0.2, 0.06), accent, g, 0, 1.4, 0.15);
+  mk(new THREE.BoxGeometry(0.16, 0.025, 0.02), eyes, g, 0, 1.36, 0.185).castShadow = false;
+
+  // shoulders + arms (pivot at the shoulder)
+  for (const x of [-0.27, 0.27]) mk(new THREE.SphereGeometry(0.1, 16, 12), accent, g, x, 1.55, 0);
+  const armL = new THREE.Group();
+  armL.position.set(-0.3, 1.55, 0);
+  limb(armL, shell, 0.062, 0.22, false);
+  armL.rotation.z = -0.12;
+  g.add(armL);
   const arm = new THREE.Group();
-  arm.position.set(0.42, 1.1, 0);
+  arm.position.set(0.3, 1.55, 0);
+  limb(arm, shell, 0.062, 0.22, false);
   g.add(arm);
-  mk(new THREE.CapsuleGeometry(0.09, 0.3, 4, 10), M.white, arm, 0.04, -0.22, 0).rotation.z = 0.15;
   const hammer = new THREE.Group();
-  hammer.position.set(0.08, -0.48, 0.05);
-  mk(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), M.wood, hammer, 0, -0.1, 0);
-  mk(new THREE.BoxGeometry(0.26, 0.12, 0.12), M.steel, hammer, 0, -0.32, 0);
+  hammer.position.set(0, -0.68, 0.06);
+  mk(new THREE.CylinderGeometry(0.025, 0.025, 0.42, 8), M.wood, hammer, 0, -0.1, 0);
+  mk(new THREE.BoxGeometry(0.24, 0.11, 0.11), M.steel, hammer, 0, -0.3, 0);
   hammer.visible = false;
   arm.add(hammer);
-  mk(new THREE.SphereGeometry(0.46, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), M.copper, g, 0, 1.45, 0);
-  mk(new THREE.CylinderGeometry(0.47, 0.47, 0.22, 28), body, g, 0, 1.36, 0);
-  mk(new THREE.BoxGeometry(0.5, 0.16, 0.1), visorMat, g, 0, 1.38, 0.42).castShadow = false;
-  const eyeGeo = new THREE.BoxGeometry(0.09, 0.06, 0.02);
-  mk(eyeGeo, eyes, g, -0.12, 1.38, 0.475).castShadow = false;
-  mk(eyeGeo, eyes, g, 0.12, 1.38, 0.475).castShadow = false;
-  g.scale.setScalar(1.2);
-  return { group: g, arm, eyes, hammer };
+
+  // neck, head with a visor band, glowing eyes, ear disks
+  mk(new THREE.CylinderGeometry(0.055, 0.065, 0.1, 12), joint, g, 0, 1.72, 0);
+  const head = mk(new THREE.SphereGeometry(0.2, 32, 22), shell, g, 0, 1.93, 0);
+  head.scale.set(1, 1.08, 1.04);
+  const visor = mk(new THREE.SphereGeometry(0.206, 32, 16, -1.0, 2.0, 1.15, 0.75), visorMat, g, 0, 1.93, 0);
+  visor.scale.set(1, 1.08, 1.04);
+  visor.castShadow = false;
+  const eyeGeo = new THREE.CapsuleGeometry(0.022, 0.03, 4, 8);
+  mk(eyeGeo, eyes, g, -0.065, 1.93, 0.205).castShadow = false;
+  mk(eyeGeo, eyes, g, 0.065, 1.93, 0.205).castShadow = false;
+  for (const x of [-0.205, 0.205]) mk(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 16), accent, g, x, 1.94, 0).rotation.z = Math.PI / 2;
+
+  g.scale.setScalar(1.15);
+  return { group: g, arm, armL, legL, legR, eyes, hammer };
 }
 
 function tree(parent: THREE.Object3D, x: number, z: number, rnd: () => number) {
@@ -276,6 +316,9 @@ interface Rig {
   plot: THREE.Group;
   group: THREE.Group;
   arm: THREE.Group;
+  armL: THREE.Group;
+  legL: THREE.Group;
+  legR: THREE.Group;
   eyes: THREE.MeshStandardMaterial;
   hammer: THREE.Group;
   windows: THREE.MeshStandardMaterial;
@@ -323,6 +366,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
   const agentsRef = useRef(agents);
   agentsRef.current = agents;
   const cardEls = useRef(new Map<string, HTMLDivElement>());
+  const buildEls = useRef(new Map<string, HTMLDivElement>());
   const apiRef = useRef<SceneApi | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -460,7 +504,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       houseKit.setStage(startStage);
       pod(on, at(-2.0, -0.6).x, at(-2.0, -0.6).z, i % 2 === 0);
 
-      const { group, arm, eyes, hammer } = buildMech(color);
+      const { group, arm, armL, legL, legR, eyes, hammer } = buildMech(color);
       const home = at(0.15, 1.0);
       group.position.copy(home);
       group.rotation.y = Math.PI / 4;
@@ -470,7 +514,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
 
       rigs.set(a.id, {
         plot: on,
-        group, arm, eyes, hammer, windows, outline, glow,
+        group, arm, armL, legL, legR, eyes, hammer, windows, outline, glow,
         anchor: plotPos[i].clone().setY(DECK_H + CARD_Y),
         home: home.clone(),
         house: houseKit,
@@ -618,6 +662,18 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         }
       }
     };
+    const walk = (rig: Rig, ph: number) => {
+      const sw = Math.sin(ph) * 0.55;
+      rig.legL.rotation.x = sw;
+      rig.legR.rotation.x = -sw;
+      rig.armL.rotation.x = -sw * 0.7;
+      rig.arm.rotation.set(sw * 0.7, 0, 0.05);
+    };
+    const stand = (rig: Rig) => {
+      rig.legL.rotation.x = 0;
+      rig.legR.rotation.x = 0;
+      rig.armL.rotation.x = 0;
+    };
     const face = (g: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) => {
       g.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
     };
@@ -690,8 +746,9 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
             rig.group.position.lerpVectors(rig.home, b.stand, k * k * (3 - 2 * k));
             rig.group.position.y = Math.abs(Math.sin(e * 14)) * 0.08;
             face(rig.group, rig.home, b.stand);
-            rig.arm.rotation.set(0, 0, Math.sin(e * 12) * 0.4);
+            walk(rig, e * 11);
           } else if (e < WALK + BUILD) {
+            stand(rig);
             const k = (e - WALK) / BUILD;
             rig.group.position.copy(b.stand);
             face(rig.group, b.stand, b.spot);
@@ -733,15 +790,17 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
             rig.group.position.lerpVectors(b.stand, rig.home, k * k * (3 - 2 * k));
             rig.group.position.y = Math.abs(Math.sin(k * 14)) * 0.08;
             face(rig.group, b.stand, rig.home);
-            rig.arm.rotation.set(0, 0, Math.sin(k * 12) * 0.4);
+            walk(rig, k * 9);
           } else {
             rig.build = null;
+            stand(rig);
             rig.group.position.copy(rig.home);
             rig.group.rotation.y = Math.PI / 4;
           }
         } else {
           rig.group.position.y = s === "working" ? Math.abs(Math.sin(p * 4)) * 0.07 : s === "idle" ? Math.sin(p * 1.6) * 0.04 + 0.03 : 0;
-          rig.group.rotation.x = s === "paused" ? 0.22 : 0;
+          stand(rig);
+          rig.group.rotation.x = s === "paused" ? 0.16 : 0;
           rig.arm.rotation.set(0, 0, s === "waiting" ? 2.5 + Math.sin(p * 7) * 0.35 : s === "working" ? Math.sin(p * 8) * 0.25 : 0);
         }
 
@@ -756,6 +815,20 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         rig.outline.color.copy(tmp);
         rig.glow.color.copy(tmp);
         rig.glow.opacity = s === "waiting" ? 0.25 + (Math.sin(t * 5) + 1) * 0.22 : s === "working" ? 0.3 : 0.1;
+
+        const counter = buildEls.current.get(a.id);
+        if (counter) {
+          const busy = rig.build && rig.build.kind !== "reset" && !rig.build.popped;
+          const shown = busy ? rig.build!.to : rig.stage;
+          const label = shown >= STAGES && !busy ? `House done ${STAGES}/${STAGES}` : busy ? `Building ${shown}/${STAGES}…` : `House ${shown}/${STAGES}`;
+          if (counter.dataset.label !== label) {
+            counter.dataset.label = label;
+            (counter.firstChild as HTMLElement).textContent = label;
+            counter.classList.toggle("is-done", shown >= STAGES && !busy);
+          }
+          const pct = busy ? ((rig.stage + Math.min(1, (t - rig.build!.t0 - WALK) / BUILD)) / STAGES) * 100 : (rig.stage / STAGES) * 100;
+          (counter.lastChild as HTMLElement).style.width = `${Math.max(0, Math.min(100, pct))}%`;
+        }
 
         v.copy(rig.anchor);
         v.y = DECK_H + CARD_Y;
@@ -862,6 +935,16 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
             }}
           >
             {renderCard(a, selected === a.id)}
+            <div
+              className="scene__build"
+              ref={(el) => {
+                if (el) buildEls.current.set(a.id, el);
+                else buildEls.current.delete(a.id);
+              }}
+            >
+              <span>House 0/{STAGES}</span>
+              <i />
+            </div>
           </div>
         ))}
       </div>
