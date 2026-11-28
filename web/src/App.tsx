@@ -16,8 +16,7 @@ export default function App() {
   const preset = usePreset();
   const [previewHidden, setPreviewHidden] = useState(false);
   const [approvingAll, setApprovingAll] = useState(false);
-  // Live preview panel removed for the demo (it stayed blank on stage). Flip to hasPreview(preset?.preset) to bring it back.
-  const showPreview = false && hasPreview(preset?.preset);
+  const showPreview = hasPreview(preset?.preset);
   const waiting = agents.filter((a) => a.pending_approval);
   const view = new URLSearchParams(location.search).get("view") === "classic" || document.documentElement.dataset.theme === "dark" ? "classic" : "3d";
   document.documentElement.dataset.view = view;

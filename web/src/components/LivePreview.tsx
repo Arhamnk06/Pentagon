@@ -54,7 +54,6 @@ export function LivePreview({ preset, theme, collapsed, onToggle }: Props) {
         <span className="preview__live" />
         <div className="preview__titles">
           <b>Live preview</b>
-          <span>{theme ? `${title}: ${theme}` : title}</span>
         </div>
         <div className="preview__actions">
           {escape && (
