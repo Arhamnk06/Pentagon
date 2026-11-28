@@ -54,6 +54,12 @@ const M = {
   solarLine: new THREE.MeshBasicMaterial({ color: 0x93c5fd }),
   sand: new THREE.MeshStandardMaterial({ color: 0xf0d6b6, roughness: 1 }),
   rock: new THREE.MeshStandardMaterial({ color: 0x4a3f3a, roughness: 1, flatShading: true }),
+  wood: new THREE.MeshStandardMaterial({ color: 0xa8743f, roughness: 0.8 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.3 }),
+  dust: new THREE.MeshStandardMaterial({ color: 0xe2c49c, roughness: 1, transparent: true, opacity: 0.9 }),
+  spark: new THREE.MeshBasicMaterial({ color: 0xffd34d }),
+  barBg: new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.85, depthTest: false }),
+  barFill: new THREE.MeshBasicMaterial({ color: 0x4ade80, depthTest: false }),
 };
 
 const G = {
@@ -172,6 +178,13 @@ function buildMech(color: THREE.Color) {
   arm.position.set(0.42, 1.1, 0);
   g.add(arm);
   mk(new THREE.CapsuleGeometry(0.09, 0.3, 4, 10), M.white, arm, 0.04, -0.22, 0).rotation.z = 0.15;
+  // hammer, only shown while building
+  const hammer = new THREE.Group();
+  hammer.position.set(0.08, -0.48, 0.05);
+  mk(new THREE.CylinderGeometry(0.03, 0.03, 0.42, 8), M.wood, hammer, 0, -0.1, 0);
+  mk(new THREE.BoxGeometry(0.26, 0.12, 0.12), M.steel, hammer, 0, -0.32, 0);
+  hammer.visible = false;
+  arm.add(hammer);
   mk(new THREE.SphereGeometry(0.46, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), M.copper, g, 0, 1.45, 0);
   mk(new THREE.CylinderGeometry(0.47, 0.47, 0.22, 28), body, g, 0, 1.36, 0);
   mk(new THREE.BoxGeometry(0.5, 0.16, 0.1), visorMat, g, 0, 1.38, 0.42).castShadow = false;
@@ -179,7 +192,7 @@ function buildMech(color: THREE.Color) {
   mk(eyeGeo, eyes, g, -0.12, 1.38, 0.475).castShadow = false;
   mk(eyeGeo, eyes, g, 0.12, 1.38, 0.475).castShadow = false;
   g.scale.setScalar(1.25);
-  return { group: g, arm, eyes };
+  return { group: g, arm, eyes, hammer };
 }
 
 interface Rig {
@@ -190,6 +203,66 @@ interface Rig {
   glow: THREE.MeshBasicMaterial;
   anchor: THREE.Vector3;
   phase: number;
+  hammer: THREE.Group;
+  tile: THREE.Group;
+  home: THREE.Vector3;
+  spots: THREE.Vector3[];
+  built: (THREE.Group | null)[];
+  nextSpot: number;
+  prev: AgentStatus;
+  build: Build | null;
+}
+
+/** One Clash-of-Clans style construction: walk over, hammer, building rises, pop, walk back. */
+interface Build {
+  t0: number;
+  spot: THREE.Vector3;
+  stand: THREE.Vector3;
+  building: THREE.Group;
+  scaffold: THREE.Group;
+  bar: THREE.Group;
+  fill: THREE.Mesh;
+  lastHit: number;
+  popped: boolean;
+}
+
+interface Particle {
+  m: THREE.Mesh;
+  vel: THREE.Vector3;
+  life: number;
+  max: number;
+  size: number;
+}
+
+const WALK = 0.8;
+const BUILD = 4.6;
+const POP = 0.45;
+const BACK = 0.8;
+
+function scaffold() {
+  const g = new THREE.Group();
+  for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) mk(new THREE.BoxGeometry(0.05, 1.05, 0.05), M.wood, g, x, 0.52, z);
+  for (const y of [0.45, 0.95]) {
+    mk(new THREE.BoxGeometry(1.15, 0.04, 0.05), M.wood, g, 0, y, -0.55);
+    mk(new THREE.BoxGeometry(1.15, 0.04, 0.05), M.wood, g, 0, y, 0.55);
+    mk(new THREE.BoxGeometry(0.05, 0.04, 1.15), M.wood, g, -0.55, y, 0);
+    mk(new THREE.BoxGeometry(0.05, 0.04, 1.15), M.wood, g, 0.55, y, 0);
+  }
+  const brace = mk(new THREE.BoxGeometry(0.04, 1.3, 0.04), M.wood, g, 0, 0.5, 0.56);
+  brace.rotation.z = 0.78;
+  return g;
+}
+
+function progressBar() {
+  const g = new THREE.Group();
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.14), M.barBg);
+  bg.renderOrder = 10;
+  g.add(bg);
+  const fill = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.08), M.barFill);
+  fill.position.z = 0.001;
+  fill.renderOrder = 11;
+  g.add(fill);
+  return { g, fill };
 }
 
 interface Walker {
@@ -346,17 +419,27 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       const bx = -TOWARD.x, bz = -TOWARD.z;
       domeHub(tile, bx * 1.05 + RIGHT.x * 0.55, bz * 1.05 + RIGHT.z * 0.55, 1.25);
       pod(tile, bx * 0.6 - RIGHT.x * 1.05, bz * 0.6 - RIGHT.z * 1.05);
-      crates(tile, TOWARD.x * 0.7 + RIGHT.x * 1.0, TOWARD.z * 0.7 + RIGHT.z * 1.0, rand(i + 300));
-      solar(tile, TOWARD.x * 0.9 - RIGHT.x * 0.9, TOWARD.z * 0.9 - RIGHT.z * 0.9, Math.PI / 4);
+      // the front of each agent tile is left empty: that's where approved work gets built
+      const at = (u: number, v: number) => new THREE.Vector3(RIGHT.x * u + TOWARD.x * v, PLATE_H, RIGHT.z * u + TOWARD.z * v);
+      const spots = [at(1.05, 0.75), at(-1.05, 0.75), at(0.0, 1.35), at(-1.45, -0.1)];
 
       const c = robotColor(a.id, agentHue(a.id));
       const color = new THREE.Color().setHSL(c.h / 360, Math.min(1, c.s / 100), (c.l - 6) / 100);
-      const { group, arm, eyes } = buildMech(color);
+      const { group, arm, eyes, hammer } = buildMech(color);
       group.position.set(TOWARD.x * 0.35 - RIGHT.x * 0.1, PLATE_H, TOWARD.z * 0.35 - RIGHT.z * 0.1);
       group.rotation.y = Math.PI / 4;
       tile.add(group);
 
-      rigs.set(a.id, { group, arm, eyes, outline, glow, anchor: cell.pos.clone().setY(PLATE_H + CARD_Y), phase: i * 1.7 });
+      rigs.set(a.id, {
+        group, arm, eyes, outline, glow, hammer, tile, spots,
+        anchor: cell.pos.clone().setY(PLATE_H + CARD_Y),
+        phase: i * 1.7,
+        home: group.position.clone(),
+        built: spots.map(() => null),
+        nextSpot: 0,
+        prev: a.status,
+        build: null,
+      });
     });
 
     const center = agentCells.reduce((acc, c) => acc.add(c.pos), new THREE.Vector3()).multiplyScalar(1 / agentCells.length);
@@ -384,9 +467,53 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     const tmp = new THREE.Color();
     const v = new THREE.Vector3();
     const spots: { id: string; x: number; y: number }[] = [];
+    const particles: Particle[] = [];
+    const partGeo = new THREE.BoxGeometry(1, 1, 1);
+    const emit = (tile: THREE.Group, at: THREE.Vector3, count: number, mat: THREE.Material, speed: number, size: number) => {
+      for (let k = 0; k < count; k++) {
+        const m = new THREE.Mesh(partGeo, mat);
+        m.position.copy(at);
+        m.scale.setScalar(size);
+        tile.add(m);
+        const a = Math.random() * Math.PI * 2;
+        particles.push({ m, size, life: 0, max: 0.5 + Math.random() * 0.4, vel: new THREE.Vector3(Math.cos(a) * speed, speed * (1.2 + Math.random()), Math.sin(a) * speed) });
+      }
+    };
+    const startBuild = (rig: Rig, t: number) => {
+      const k = rig.nextSpot;
+      rig.nextSpot = (k + 1) % rig.spots.length;
+      const old = rig.built[k];
+      if (old) rig.tile.remove(old);
+      const spot = rig.spots[k];
+      const building = new THREE.Group();
+      building.position.copy(spot).setY(0);
+      const kinds = [() => pod(building, 0, 0, k % 2 === 1), () => domeHub(building, 0, 0, 0.85), () => crates(building, -0.12, -0.12, rand(k + t))];
+      kinds[(k + Math.floor(t)) % kinds.length]();
+      building.scale.set(1, 0.001, 1);
+      rig.tile.add(building);
+      rig.built[k] = building;
+      const sc = scaffold();
+      sc.position.copy(spot);
+      rig.tile.add(sc);
+      const { g: bar, fill } = progressBar();
+      bar.position.copy(spot).setY(PLATE_H + 1.55);
+      rig.tile.add(bar);
+      const toHome = rig.home.clone().sub(spot).setY(0).normalize();
+      const stand = spot.clone().add(toHome.multiplyScalar(0.85)).setY(PLATE_H);
+      rig.build = { t0: t, spot, stand, building, scaffold: sc, bar, fill, lastHit: 0, popped: false };
+      rig.hammer.visible = true;
+    };
+    const faceTowards = (g: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) => {
+      g.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+    };
+    const camQuat = new THREE.Quaternion();
+    const tileQuat = new THREE.Quaternion();
     let raf = 0;
+    let lastT = 0;
     const tick = () => {
       const t = clock.getElapsedTime();
+      const dt = Math.min(Math.max(t - lastT, 0.001), 0.05);
+      lastT = t;
       const yaw = Math.PI / 4 + Math.sin(t * 0.07) * 0.06;
       const elev = TUNE.elev + Math.sin(t * 0.1) * 0.015;
       target.set(center.x, TUNE.targetY, center.z);
@@ -407,14 +534,98 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         f.position.y += Math.sin(t * 0.5 + i) * 0.002;
       });
 
+      // particles: fly up, slow down, shrink away
+      for (let k = particles.length - 1; k >= 0; k--) {
+        const pt = particles[k];
+        pt.life += dt;
+        pt.vel.y -= 3.2 * dt;
+        pt.m.position.addScaledVector(pt.vel, dt);
+        pt.m.rotation.x += dt * 6;
+        pt.m.scale.setScalar(pt.size * Math.max(0, 1 - pt.life / pt.max));
+        if (pt.life >= pt.max) {
+          pt.m.parent?.remove(pt.m);
+          particles.splice(k, 1);
+        }
+      }
+      camera.getWorldQuaternion(camQuat);
+
       for (const a of agentsRef.current) {
         const rig = rigs.get(a.id);
         if (!rig) continue;
         const s = a.status;
         const p = t + rig.phase;
-        rig.group.position.y = PLATE_H + (s === "working" ? Math.abs(Math.sin(p * 4)) * 0.07 : s === "idle" ? Math.sin(p * 1.6) * 0.04 + 0.03 : 0);
-        rig.group.rotation.x = s === "paused" ? 0.22 : 0;
-        rig.arm.rotation.z = s === "waiting" ? 2.5 + Math.sin(p * 7) * 0.35 : s === "working" ? Math.sin(p * 8) * 0.25 : 0;
+
+        // approval (by click, voice or a rule) = waiting -> working without a denial: build something
+        if (rig.prev === "waiting" && s === "working" && !rig.build && !/^Denied/i.test(a.last_action ?? "")) startBuild(rig, t);
+        rig.prev = s;
+
+        const b = rig.build;
+        if (b) {
+          const e = t - b.t0;
+          if (e < WALK) {
+            const k = e / WALK;
+            rig.group.position.lerpVectors(rig.home, b.stand, k * k * (3 - 2 * k));
+            rig.group.position.y = PLATE_H + Math.abs(Math.sin(e * 14)) * 0.08;
+            faceTowards(rig.group, rig.home, b.stand);
+            rig.arm.rotation.z = Math.sin(e * 12) * 0.4;
+          } else if (e < WALK + BUILD) {
+            const k = (e - WALK) / BUILD;
+            rig.group.position.copy(b.stand);
+            faceTowards(rig.group, b.stand, b.spot);
+            // hammer swing: raise slowly, strike fast
+            const swing = (e * 2.6) % 1;
+            rig.arm.rotation.z = 0.1;
+            rig.arm.rotation.x = swing < 0.7 ? -0.5 - (swing / 0.7) * 2.0 : -2.5 + ((swing - 0.7) / 0.3) * 2.0;
+            rig.group.position.y = PLATE_H + (swing > 0.9 ? 0.03 : 0);
+            if (swing > 0.9 && e - b.lastHit > 0.3) {
+              b.lastHit = e;
+              const hit = b.spot.clone().setY(PLATE_H + 0.15).lerp(b.stand, 0.35);
+              emit(rig.tile, hit, 4, M.dust, 0.9, 0.08);
+              emit(rig.tile, hit.setY(hit.y + 0.2), 2, M.spark, 1.4, 0.04);
+            }
+            const grow = Math.min(1, k * 1.05);
+            b.building.scale.set(0.9 + grow * 0.1, Math.max(0.001, grow), 0.9 + grow * 0.1);
+            b.fill.scale.x = Math.max(0.001, k);
+            b.fill.position.x = -0.47 * (1 - k);
+          } else if (e < WALK + BUILD + POP) {
+            const k = (e - WALK - BUILD) / POP;
+            if (!b.popped) {
+              b.popped = true;
+              rig.tile.remove(b.scaffold);
+              rig.tile.remove(b.bar);
+              emit(rig.tile, b.spot.clone().setY(PLATE_H + 0.6), 16, M.spark, 2.2, 0.06);
+              emit(rig.tile, b.spot.clone().setY(PLATE_H + 0.1), 8, M.dust, 1.2, 0.1);
+            }
+            const over = 1 + Math.sin(k * Math.PI) * 0.18;
+            b.building.scale.set(over, over, over);
+            rig.arm.rotation.x = 0;
+            rig.arm.rotation.z = 2.6; // cheer
+          } else if (e < WALK + BUILD + POP + BACK) {
+            const k = (e - WALK - BUILD - POP) / BACK;
+            b.building.scale.set(1, 1, 1);
+            rig.hammer.visible = false;
+            rig.group.position.lerpVectors(b.stand, rig.home, k * k * (3 - 2 * k));
+            rig.group.position.y = PLATE_H + Math.abs(Math.sin(k * 14)) * 0.08;
+            faceTowards(rig.group, b.stand, rig.home);
+            rig.arm.rotation.z = Math.sin(k * 12) * 0.4;
+          } else {
+            rig.build = null;
+            rig.group.position.copy(rig.home);
+            rig.group.rotation.y = Math.PI / 4;
+          }
+          // progress bar faces the camera
+          if (b.bar.parent) {
+            rig.tile.getWorldQuaternion(tileQuat);
+            b.bar.quaternion.copy(tileQuat.invert().multiply(camQuat));
+          }
+        }
+
+        if (!rig.build) {
+          rig.arm.rotation.x = 0;
+          rig.group.position.y = PLATE_H + (s === "working" ? Math.abs(Math.sin(p * 4)) * 0.07 : s === "idle" ? Math.sin(p * 1.6) * 0.04 + 0.03 : 0);
+          rig.group.rotation.x = s === "paused" ? 0.22 : 0;
+          rig.arm.rotation.z = s === "waiting" ? 2.5 + Math.sin(p * 7) * 0.35 : s === "working" ? Math.sin(p * 8) * 0.25 : 0;
+        }
 
         const eye = s === "waiting" ? 0xff4d5e : s === "paused" ? 0x334155 : 0x7df9ff;
         rig.eyes.color.setHex(eye);
