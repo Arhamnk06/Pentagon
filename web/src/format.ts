@@ -67,3 +67,26 @@ export function joinNames(names: string[]): string {
   if (names.length <= 1) return names.join("");
   return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
 }
+
+/** Agents sometimes answer in markdown; the feed and desks show plain text. */
+export function plain(text: string): string {
+  return text
+    .replace(/```[a-z]*\n?/gi, "")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^\s*#{1,6}\s+/gm, "")
+    .replace(/^\s*[-*]\s+/gm, "")
+    .replace(/\*/g, "")
+    .replace(/\s*\n\s*/g, " ")
+    .trim();
+}
+
+/** "claude-haiku-5-5" -> "Claude Haiku 5.5" */
+export function prettyModel(id: string): string {
+  const words: string[] = [];
+  const nums: string[] = [];
+  for (const part of id.split("-")) (/^\d+$/.test(part) ? nums : words).push(part);
+  const name = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  return nums.length ? `${name} ${nums.join(".")}` : name;
+}

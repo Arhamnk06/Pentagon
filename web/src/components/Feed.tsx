@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { agentHue, fmtClock } from "../format";
+import { agentHue, fmtClock, plain } from "../format";
 import type { FeedItem } from "../useOffice";
 
 export function Feed({ items }: { items: FeedItem[] }) {
@@ -14,7 +14,7 @@ export function Feed({ items }: { items: FeedItem[] }) {
             <li key={it.key} className={`feed__item feed__item--${it.kind}`} style={{ "--hue": agentHue(it.agentId) } as CSSProperties}>
               <span className="feed__time mono">{fmtClock(it.ts)}</span>
               <span className="feed__text">
-                <b>{it.agentName}</b> {it.text}
+                <b>{it.agentName}</b> {plain(it.text)}
               </span>
             </li>
           ))}

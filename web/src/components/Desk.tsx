@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { agentHue, fmtAgo, fmtCost, fmtTokens, useAnimatedNumber } from "../format";
+import { agentHue, fmtAgo, fmtCost, fmtTokens, plain, useAnimatedNumber } from "../format";
 import type { OfficeActions } from "../useOffice";
 import type { Agent, AgentStatus } from "../types";
 
@@ -68,7 +68,7 @@ export function Desk({ agent, now, actions }: Props) {
       <section className="desk__block">
         <label>Task</label>
         <p className={agent.current_task ? "desk__task" : "desk__task desk__task--none"} title={agent.current_task ?? undefined}>
-          {agent.current_task ?? "No task. Free for work."}
+          {agent.current_task ? plain(agent.current_task) : "No task. Free for work."}
         </p>
       </section>
 
@@ -79,7 +79,7 @@ export function Desk({ agent, now, actions }: Props) {
             <span className="approval__age">waiting {fmtAgo(pending.created_at, now)}</span>
           </div>
           <p className="approval__action mono">{pending.action}</p>
-          <p className="approval__reason">{pending.reason}</p>
+          <p className="approval__reason">{plain(pending.reason)}</p>
           <input
             className="approval__note"
             placeholder="Note for the agent (optional)"
@@ -99,7 +99,7 @@ export function Desk({ agent, now, actions }: Props) {
       ) : (
         <section className="desk__block">
           <label>Last action</label>
-          <p className="desk__last mono">{agent.last_action ?? "Nothing yet"}</p>
+          <p className="desk__last mono">{agent.last_action ? plain(agent.last_action) : "Nothing yet"}</p>
         </section>
       )}
 
