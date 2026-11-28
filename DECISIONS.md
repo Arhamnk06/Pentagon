@@ -142,6 +142,15 @@ Format:
 - **Why:** the VoiceOS build at the event has no "Install from folder"; its Create screen takes an MCP server URL. Same code, two transports.
 - **Considered:** rebuilding the tools in Integration Studio by prompt. Would lose our cards and API logic.
 
+## Web talks to the live mock server, no local fixtures (Afeef, 12:00 PM)
+- **Picked:** `/web` always uses `GET /agents` + `/live` from the server, through Vite's dev proxy (`/api/*` and `/live` on the page's own origin, `PROXY_TARGET` picks the server, default `http://localhost:8787`).
+- **Why:** one code path from now to demo day, tested against the real routes all afternoon. Same-origin calls also mean no CORS or blocked cross-origin requests (the desktop browser blocked them), and a codespace URL works as a target.
+- **Considered:** loading `fixtures/agents.json` and faking updates in the browser. Duplicate mock that would drift from the server.
+
+## Plain CSS, no UI library (Afeef, 12:00 PM)
+- **Picked:** one hand-written stylesheet with CSS variables; red pulsing desk for approvals, grey for paused, ticking counters, a chime on new approvals.
+- **Why:** full control over the look (Design is 15 points) and nothing new to learn or install mid-hackathon. The red desk is what the audience sees when the notch can't pop a card by itself.
+- **Considered:** Tailwind / shadcn or generating the UI in Lovable. Faster for generic screens, but more setup and harder to merge into `/web`.
 ## Demo reset endpoint (Nafay, 12:15 PM)
 - **Picked:** `POST /demo/reset` cancels every agent loop (an epoch counter makes old loops exit), restores each sandbox from the seed project, zeroes tokens/cost and restarts the demo tasks.
 - **Why:** every rehearsal and the live demo start from the identical state, without restarting the server or the Codespace link.

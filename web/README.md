@@ -1,6 +1,26 @@
 # /web (owner: Afeef)
 
-Vite + React + TypeScript office UI on port 5173. One desk per agent: status (working/idle/waiting/paused), current task, tokens, cost, last action. Pending approvals are highlighted, with Approve/Deny buttons as a fallback to voice.
+Vite + React + TypeScript office UI on port 5173. One desk per agent: status, current task, tokens, cost, last action. A desk that needs approval turns red with Approve / Deny buttons and a note box, as the fallback to voice.
 
-Data: `GET /agents` on load, then `ws://localhost:8787/live` for updates. See [../API.md](../API.md).
-Until the server is up, load [../fixtures/agents.json](../fixtures/agents.json) and fake updates. Switch with `VITE_SERVER_URL`.
+## Run
+
+Start the server first (`cd server && npm install && npm run dev`), then:
+
+```bash
+cd web
+npm install
+npm run dev          # http://localhost:5173
+```
+
+The server runs in mock mode until it has an API key, so the office is live right away either way.
+The page only calls its own origin (`/api/*`, `/live`); Vite forwards them to `http://localhost:8787`, so no CORS or blocked cross-origin calls. Server on another laptop? `PROXY_TARGET=http://<ip>:8787 npm run dev`.
+Click anywhere once after opening the page so the browser allows the approval chime.
+
+## How it works
+
+- `src/useOffice.ts`: the only code that talks to `/server`. `GET /agents` on load, then `ws://…/live`: `snapshot` replaces all, `agent_update` replaces one agent by id, `approval_requested` shows a toast and plays a chime, `log` goes to the activity feed. Reconnects on its own every 1.5s.
+- `src/api.ts`: REST calls (approve, deny, pause, resume). The returned Agent is applied immediately so buttons feel instant.
+- `src/components/`: `TopBar` (totals + connection), `Desk`, `Feed`, `Toasts`.
+- `src/styles.css`: all styling, plain CSS. Status colors: green working, slate idle, **red waiting**, grey paused (matches `mcp/DEMO.md`).
+
+Only uses what's in [../API.md](../API.md).

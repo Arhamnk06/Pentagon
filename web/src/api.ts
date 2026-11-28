@@ -1,0 +1,31 @@
+import type { Agent } from "./types";
+
+// Default: same-origin. Vite proxies /api/* and /live to the server (see vite.config.ts),
+// so the page never makes a cross-origin call. VITE_SERVER_URL talks to a server directly.
+const DIRECT = (import.meta.env.VITE_SERVER_URL || "").replace(/\/+$/, "");
+const BASE = DIRECT || "/api";
+export const SERVER_URL = DIRECT || "http://localhost:8787 (via the Vite proxy)";
+export const LIVE_URL = DIRECT
+  ? DIRECT.replace(/^http/, "ws") + "/live"
+  : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live`;
+
+async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+  const res = await fetch(BASE + path, {
+    method,
+    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `Server said ${res.status}`);
+  return data as T;
+}
+
+const withNote = (note?: string) => (note && note.trim() ? { note: note.trim() } : {});
+
+export const api = {
+  agents: () => request<Agent[]>("GET", "/agents"),
+  approve: (id: string, note?: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/approve`, withNote(note)),
+  deny: (id: string, note?: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/deny`, withNote(note)),
+  pause: (id: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/pause`, {}),
+  resume: (id: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/resume`, {}),
+};
