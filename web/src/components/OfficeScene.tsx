@@ -118,25 +118,58 @@ function crates(parent: THREE.Object3D, x: number, z: number, rnd: () => number)
   parent.add(g);
 }
 
-/** A small house: white walls, a pitched roof in the agent's color, a door, and windows lit by status. */
+/**
+ * A house built in stages, one stage per approval:
+ * 0 foundation + wooden frame, 1 walls, 2 roof, 3 door + lit windows, 4 chimney, flag and fence (done).
+ */
+const STAGES = 4;
 function buildHouse(roofColor: THREE.Color) {
   const g = new THREE.Group();
   const roof = new THREE.MeshPhysicalMaterial({ color: roofColor, roughness: 0.35, clearcoat: 0.7 });
+  const flagMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.6, side: THREE.DoubleSide });
   const windowMat = new THREE.MeshStandardMaterial({ color: 0x111827, emissive: 0x4ade80, emissiveIntensity: 1.2 });
-  mk(new THREE.BoxGeometry(1.9, 1.15, 1.6), M.wall, g, 0, 0.575, 0);
-  mk(new THREE.BoxGeometry(2.0, 0.1, 1.7), M.trim, g, 0, 0.05, 0);
-  // triangular prism roof, ridge running left to right
-  const r = mk(new THREE.CylinderGeometry(0.95, 0.95, 2.25, 3), roof, g, 0, 1.55, 0);
+  const part = () => {
+    const p = new THREE.Group();
+    g.add(p);
+    return p;
+  };
+  const stages = [part(), part(), part(), part(), part()];
+
+  // 0: slab, doorstep, wooden frame
+  mk(new THREE.BoxGeometry(2.0, 0.1, 1.7), M.trim, stages[0], 0, 0.05, 0);
+  mk(new THREE.BoxGeometry(0.9, 0.06, 0.5), M.deckSide, stages[0], 0, 0.03, 1.05);
+  const frame = new THREE.Group();
+  for (const [x, z] of [[-0.9, -0.75], [0.9, -0.75], [-0.9, 0.75], [0.9, 0.75]]) mk(new THREE.BoxGeometry(0.08, 1.15, 0.08), M.wood, frame, x, 0.62, z);
+  mk(new THREE.BoxGeometry(1.88, 0.07, 0.07), M.wood, frame, 0, 1.18, 0.75);
+  mk(new THREE.BoxGeometry(1.88, 0.07, 0.07), M.wood, frame, 0, 1.18, -0.75);
+  stages[0].add(frame);
+  // 1: walls
+  mk(new THREE.BoxGeometry(1.9, 1.15, 1.6), M.wall, stages[1], 0, 0.625, 0);
+  // 2: roof (triangular prism, ridge left to right)
+  const r = mk(new THREE.CylinderGeometry(0.95, 0.95, 2.25, 3), roof, stages[2], 0, 1.65, 0);
   r.rotation.z = Math.PI / 2;
-  r.rotation.x = -Math.PI / 2; // apex up
-  mk(new THREE.BoxGeometry(0.22, 0.6, 0.22), M.trim, g, 0.55, 1.95, -0.25); // chimney
-  mk(new THREE.BoxGeometry(0.42, 0.72, 0.06), M.door, g, 0, 0.42, 0.81).castShadow = false;
-  mk(new THREE.BoxGeometry(0.4, 0.34, 0.06), windowMat, g, -0.58, 0.66, 0.81).castShadow = false;
-  mk(new THREE.BoxGeometry(0.4, 0.34, 0.06), windowMat, g, 0.58, 0.66, 0.81).castShadow = false;
-  mk(new THREE.BoxGeometry(0.06, 0.34, 0.4), windowMat, g, 0.96, 0.66, 0).castShadow = false;
-  mk(new THREE.BoxGeometry(0.06, 0.34, 0.4), windowMat, g, -0.96, 0.66, 0).castShadow = false;
-  mk(new THREE.BoxGeometry(0.9, 0.06, 0.5), M.deckSide, g, 0, 0.03, 1.05); // doorstep
-  return { group: g, windows: windowMat };
+  r.rotation.x = -Math.PI / 2;
+  // 3: door and windows
+  mk(new THREE.BoxGeometry(0.42, 0.72, 0.06), M.door, stages[3], 0, 0.46, 0.81).castShadow = false;
+  for (const x of [-0.58, 0.58]) mk(new THREE.BoxGeometry(0.4, 0.34, 0.06), windowMat, stages[3], x, 0.72, 0.81).castShadow = false;
+  for (const x of [-0.96, 0.96]) mk(new THREE.BoxGeometry(0.06, 0.34, 0.4), windowMat, stages[3], x, 0.72, 0).castShadow = false;
+  // 4: chimney, flag, little fence: finished
+  mk(new THREE.BoxGeometry(0.22, 0.6, 0.22), M.trim, stages[4], 0.55, 2.05, -0.25);
+  mk(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 6), M.steel, stages[4], -1.25, 0.65, 0.95);
+  const flag = mk(new THREE.PlaneGeometry(0.55, 0.34), flagMat, stages[4], -0.97, 1.12, 0.95);
+  flag.castShadow = false;
+  for (let k = 0; k < 7; k++) mk(new THREE.BoxGeometry(0.05, 0.3, 0.05), M.white, stages[4], -0.9 + k * 0.3, 0.15, 1.45);
+  mk(new THREE.BoxGeometry(1.9, 0.04, 0.04), M.white, stages[4], 0, 0.24, 1.45);
+
+  const setStage = (n: number) => {
+    stages.forEach((p, k) => {
+      p.visible = k <= n;
+      p.scale.set(1, 1, 1);
+    });
+    frame.visible = n < 1; // the bare frame goes once the walls are up
+  };
+  setStage(0);
+  return { group: g, windows: windowMat, stages, setStage, flag };
 }
 
 function buildMech(color: THREE.Color) {
@@ -222,11 +255,14 @@ function progressBar() {
 
 // ---------- state ----------
 
+type Job = "up" | "complete" | "reset";
+
 interface Build {
   t0: number;
-  spot: THREE.Vector3;
+  kind: Job;
+  to: number; // stage being built
+  spot: THREE.Vector3; // house center
   stand: THREE.Vector3;
-  building: THREE.Group;
   scaffold: THREE.Group;
   bar: THREE.Group;
   fill: THREE.Mesh;
@@ -245,9 +281,12 @@ interface Rig {
   glow: THREE.MeshBasicMaterial;
   anchor: THREE.Vector3;
   home: THREE.Vector3;
-  spots: THREE.Vector3[];
-  built: (THREE.Group | null)[];
-  nextSpot: number;
+  house: ReturnType<typeof buildHouse>;
+  housePos: THREE.Vector3;
+  stage: number; // what the house shows now
+  planned: number; // stage after queued jobs
+  queue: Job[];
+  task: string | null;
   prev: AgentStatus;
   build: Build | null;
   phase: number;
@@ -262,10 +301,9 @@ interface Particle {
 }
 
 const WALK = 0.8;
-const BUILD = 4.6;
+const BUILD = 3.4;
 const POP = 0.45;
 const BACK = 0.8;
-const BUILD_SCALE = 1.35;
 
 export interface SceneApi {
   flyTo: (id: string | null) => void;
@@ -406,12 +444,18 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       plot.add(on);
       const at = (u: number, v: number) => new THREE.Vector3(RIGHT.x * u + TOWARD.x * v, 0, RIGHT.z * u + TOWARD.z * v);
 
-      const { group: house, windows } = buildHouse(color);
-      house.position.copy(at(0, -1.05));
+      const houseKit = buildHouse(color);
+      const house = houseKit.group;
+      const windows = houseKit.windows;
+      const housePos = at(0, -1.05);
+      house.position.copy(housePos);
       house.rotation.y = Math.PI / 4;
       house.traverse((o) => (o.userData.agentId = a.id));
       pickables.push(house);
       on.add(house);
+      // a quiet agent with no task starts with a finished house; anyone mid-task starts from the frame
+      const startStage = a.current_task ? 1 : STAGES;
+      houseKit.setStage(startStage);
       pod(on, at(-2.0, -0.6).x, at(-2.0, -0.6).z, i % 2 === 0);
 
       const { group, arm, eyes, hammer } = buildMech(color);
@@ -427,9 +471,12 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         group, arm, eyes, hammer, windows, outline, glow,
         anchor: plotPos[i].clone().setY(DECK_H + CARD_Y),
         home: home.clone(),
-        spots: [at(1.9, 0.6), at(-1.6, 1.3), at(2.0, -0.9), at(-0.2, 2.2)],
-        built: [null, null, null, null],
-        nextSpot: 0,
+        house: houseKit,
+        housePos,
+        stage: startStage,
+        planned: startStage,
+        queue: [],
+        task: a.current_task,
         prev: a.status,
         build: null,
         phase: i * 1.7,
@@ -540,31 +587,34 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         particles.push({ m, size, life: 0, max: 0.5 + Math.random() * 0.4, vel: new THREE.Vector3(Math.cos(a) * speed, speed * (1.2 + Math.random()), Math.sin(a) * speed) });
       }
     };
-    const startBuild = (rig: Rig, t: number) => {
-      const k = rig.nextSpot;
-      rig.nextSpot = (k + 1) % rig.spots.length;
-      const old = rig.built[k];
-      if (old) rig.plot.remove(old);
-      const spot = rig.spots[k];
-      const building = new THREE.Group();
-      building.position.copy(spot);
-      const kinds = [() => pod(building, 0, 0, k % 2 === 1), () => domeHub(building, 0, 0, 0.85), () => crates(building, -0.12, -0.12, rand(k + 3))];
-      kinds[(k + Math.floor(t)) % kinds.length]();
-      building.scale.set(BUILD_SCALE, 0.001, BUILD_SCALE);
-      rig.plot.add(building);
-      rig.built[k] = building;
+    const startJob = (rig: Rig, t: number, kind: Job) => {
+      const to = kind === "reset" ? 0 : kind === "complete" ? STAGES : Math.min(STAGES, rig.stage + 1);
+      const spot = rig.housePos.clone();
       const sc = scaffold();
       sc.position.copy(spot);
-      sc.scale.setScalar(BUILD_SCALE);
-      rig.plot.add(sc);
+      sc.rotation.y = Math.PI / 4;
+      sc.scale.set(2.0, kind === "reset" ? 0.001 : 2.3, 1.75);
+      if (kind !== "reset") rig.plot.add(sc);
       const { g: bar, fill } = progressBar();
-      bar.position.copy(spot).setY(2.2);
-      bar.scale.setScalar(1.6);
-      rig.plot.add(bar);
-      const toHome = rig.home.clone().sub(spot).setY(0).normalize();
-      const stand = spot.clone().add(toHome.multiplyScalar(1.1));
-      rig.build = { t0: t, spot, stand, building, scaffold: sc, bar, fill, lastHit: 0, popped: false };
-      rig.hammer.visible = true;
+      bar.position.copy(spot).setY(3.3);
+      bar.scale.setScalar(1.7);
+      if (kind !== "reset") rig.plot.add(bar);
+      // stand beside the house, toward the camera
+      const stand = spot.clone().add(new THREE.Vector3(RIGHT.x * 1.75 + TOWARD.x * 0.9, 0, RIGHT.z * 1.75 + TOWARD.z * 0.9));
+      rig.build = { t0: t, kind, to, spot, stand, scaffold: sc, bar, fill, lastHit: 0, popped: false };
+      if (kind === "reset") {
+        emit(rig.plot, spot.clone().setY(0.6), 18, M.dust, 1.6, 0.14);
+        rig.house.setStage(0);
+        rig.stage = 0;
+        rig.build.t0 = t - (WALK + BUILD); // skip straight to the pop
+      } else {
+        rig.hammer.visible = true;
+        // the part(s) being built start flat and rise
+        for (let k = rig.stage + 1; k <= to; k++) {
+          rig.house.stages[k].visible = true;
+          rig.house.stages[k].scale.set(1, 0.001, 1);
+        }
+      }
     };
     const face = (g: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) => {
       g.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
@@ -613,13 +663,33 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         const s = a.status;
         const p = t + rig.phase;
 
-        if (rig.prev === "waiting" && s === "working" && !rig.build && !/^Denied/i.test(a.last_action ?? "")) startBuild(rig, t);
+        // each approval (click, voice or rule) adds a stage; finishing a task completes the house;
+        // a new task starts a new one
+        if (rig.prev === "waiting" && s === "working" && !/^Denied/i.test(a.last_action ?? "") && rig.planned < STAGES) {
+          rig.queue.push("up");
+          rig.planned++;
+        }
+        if (a.current_task !== rig.task) {
+          if (rig.task && rig.planned < STAGES) {
+            rig.queue.push("complete");
+            rig.planned = STAGES;
+          }
+          if (a.current_task) {
+            rig.queue.push("reset");
+            rig.planned = 1;
+            rig.queue.push("up");
+          }
+          rig.task = a.current_task;
+        }
         rig.prev = s;
+        if (!rig.build && rig.queue.length) startJob(rig, t, rig.queue.shift()!);
 
         const b = rig.build;
         if (b) {
           const e = t - b.t0;
-          if (e < WALK) {
+          if (b.kind === "reset" && e >= WALK + BUILD + POP) {
+            rig.build = null;
+          } else if (e < WALK) {
             const k = e / WALK;
             rig.group.position.lerpVectors(rig.home, b.stand, k * k * (3 - 2 * k));
             rig.group.position.y = Math.abs(Math.sin(e * 14)) * 0.08;
@@ -638,8 +708,8 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
               emit(rig.plot, hit, 4, M.dust, 0.9, 0.08);
               emit(rig.plot, hit.setY(hit.y + 0.2), 2, M.spark, 1.4, 0.04);
             }
-            const grow = Math.min(1, k * 1.05);
-            b.building.scale.set(BUILD_SCALE * (0.9 + grow * 0.1), Math.max(0.001, grow) * BUILD_SCALE, BUILD_SCALE * (0.9 + grow * 0.1));
+            const grow = Math.max(0.001, Math.min(1, k * 1.05));
+            for (let s2 = rig.stage + 1; s2 <= b.to; s2++) rig.house.stages[s2].scale.set(1, grow, 1);
             b.fill.scale.x = Math.max(0.001, k);
             b.fill.position.x = -0.47 * (1 - k);
             b.bar.quaternion.copy(camQuat);
@@ -649,14 +719,20 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
               b.popped = true;
               rig.plot.remove(b.scaffold);
               rig.plot.remove(b.bar);
-              emit(rig.plot, b.spot.clone().setY(0.6), 16, M.spark, 2.2, 0.06);
-              emit(rig.plot, b.spot.clone().setY(0.1), 8, M.dust, 1.2, 0.1);
+              if (b.kind !== "reset") {
+                rig.house.setStage(b.to);
+                rig.stage = b.to;
+                const big = b.to >= STAGES;
+                emit(rig.plot, b.spot.clone().setY(1.6), big ? 40 : 16, M.spark, big ? 3.2 : 2.2, 0.07);
+                if (big) emit(rig.plot, b.spot.clone().setY(1.6), 24, rig.house.flag.material as THREE.Material, 3, 0.09);
+                emit(rig.plot, b.spot.clone().setY(0.1), 8, M.dust, 1.2, 0.1);
+              }
             }
-            b.building.scale.setScalar(BUILD_SCALE * (1 + Math.sin(k * Math.PI) * 0.2));
+            if (b.kind !== "reset") rig.house.group.scale.setScalar(1 + Math.sin(k * Math.PI) * 0.08);
             rig.arm.rotation.set(0, 0, 2.6);
           } else if (e < WALK + BUILD + POP + BACK) {
             const k = (e - WALK - BUILD - POP) / BACK;
-            b.building.scale.setScalar(BUILD_SCALE);
+            rig.house.group.scale.setScalar(1);
             rig.hammer.visible = false;
             rig.group.position.lerpVectors(b.stand, rig.home, k * k * (3 - 2 * k));
             rig.group.position.y = Math.abs(Math.sin(k * 14)) * 0.08;
@@ -673,6 +749,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
           rig.arm.rotation.set(0, 0, s === "waiting" ? 2.5 + Math.sin(p * 7) * 0.35 : s === "working" ? Math.sin(p * 8) * 0.25 : 0);
         }
 
+        rig.house.flag.rotation.y = Math.sin(t * 3 + rig.phase) * 0.25;
         const eye = s === "waiting" ? 0xff4d5e : s === "paused" ? 0x334155 : 0x7df9ff;
         rig.eyes.color.setHex(eye);
         rig.eyes.emissive.setHex(eye);
