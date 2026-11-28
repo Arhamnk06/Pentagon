@@ -1,0 +1,92 @@
+import express, { type Request, type Response } from "express";
+import cors from "cors";
+import { createServer } from "node:http";
+import { WebSocketServer, WebSocket } from "ws";
+import { store } from "./store.js";
+import { startMock } from "./mock.js";
+import type { LiveMessage } from "./types.js";
+
+const PORT = Number(process.env.PORT ?? 8787);
+const MOCK = process.env.MOCK !== "0";
+
+store.load();
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const agentOr404 = (req: Request, res: Response) => {
+  const a = store.find(String(req.params.id));
+  if (!a) res.status(404).json({ error: `No agent called "${req.params.id}"` });
+  return a;
+};
+const note = (req: Request) => (typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim() : undefined);
+
+app.get("/", (_req, res) => res.json({ ok: true, mock: MOCK, docs: "see API.md" }));
+app.get("/agents", (_req, res) => res.json(store.list()));
+app.get("/agents/:id", (req, res) => {
+  const a = agentOr404(req, res);
+  if (a) res.json(a);
+});
+app.get("/summary", (_req, res) => res.json(store.summary()));
+app.get("/approvals", (_req, res) =>
+  res.json(
+    store
+      .list()
+      .filter((a) => a.pending_approval)
+      .sort((x, y) => x.pending_approval!.created_at.localeCompare(y.pending_approval!.created_at))
+      .map((a) => ({ agent_id: a.id, agent_name: a.name, approval: a.pending_approval })),
+  ),
+);
+
+for (const decision of ["approve", "deny"] as const) {
+  app.post(`/agents/:id/${decision}`, (req, res) => {
+    const a = agentOr404(req, res);
+    if (!a) return;
+    if (!store.resolveApproval(a.id, { decision, note: note(req) }))
+      return res.status(409).json({ error: `${a.name} has nothing waiting for approval` });
+    res.json(store.agents.get(a.id));
+  });
+  app.post(`/approvals/next/${decision}`, (req, res) => {
+    const a = store.oldestPending();
+    if (!a) return res.status(409).json({ error: "Nothing is waiting for approval" });
+    store.resolveApproval(a.id, { decision, note: note(req) });
+    res.json(store.agents.get(a.id));
+  });
+}
+
+app.post("/agents/:id/pause", (req, res) => {
+  const a = agentOr404(req, res);
+  if (a) res.json(store.pause(a.id));
+});
+app.post("/agents/:id/resume", (req, res) => {
+  const a = agentOr404(req, res);
+  if (!a) return;
+  if (a.status !== "paused") return res.status(409).json({ error: `${a.name} is not paused` });
+  res.json(store.resume(a.id));
+});
+
+app.post("/tasks", (req, res) => {
+  const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim() : "";
+  if (!prompt) return res.status(400).json({ error: "prompt is required" });
+  let a;
+  if (req.body.agent_id) {
+    a = agentOr404({ ...req, params: { id: req.body.agent_id } } as unknown as Request, res);
+    if (!a) return;
+    if (a.status !== "idle") return res.status(409).json({ error: `${a.name} is busy (${a.status})` });
+  } else {
+    a = store.list().find((x) => x.status === "idle");
+    if (!a) return res.status(409).json({ error: "No idle agent right now" });
+  }
+  res.json(store.assignTask(a.id, prompt));
+});
+
+const server = createServer(app);
+const wss = new WebSocketServer({ server, path: "/live" });
+wss.on("connection", (ws) => ws.send(JSON.stringify({ type: "snapshot", agents: store.list() } satisfies LiveMessage)));
+store.on("live", (msg: LiveMessage) => {
+  const data = JSON.stringify(msg);
+  for (const c of wss.clients) if (c.readyState === WebSocket.OPEN) c.send(data);
+});
+
+if (MOCK) startMock();
+server.listen(PORT, () => console.log(`server on http://localhost:${PORT} (mock=${MOCK}), live at ws://localhost:${PORT}/live`));

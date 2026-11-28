@@ -87,3 +87,13 @@ Format:
 - **Picked:** agents run commands only in a scratch directory with a whitelist, and only after approval.
 - **Why:** real agents running real commands on a laptop on stage must not break anything. Also a good pitch point on safety.
 - **Considered:** fake commands. Safer but loses "real agents", which is the technical story.
+
+## Mock mode in the server first (Nafay, 11:25 AM)
+- **Picked:** the server boots in mock mode, loading the fixture and simulating agents (token ticks, approval requests every few seconds) over the real routes and websocket.
+- **Why:** web and voice can hit the real URLs by noon instead of 2 PM; swapping in real Claude loops later changes nothing for them.
+- **Considered:** each frontend mocking on its own. Duplicate work and the mocks drift from the real API.
+
+## One in-memory store with approval promises (Nafay, 11:25 AM)
+- **Picked:** a single store object; an agent calls `await requestApproval()` and the `/approve` or `/deny` route resolves that promise.
+- **Why:** pausing a real agent mid-loop becomes one line, and every change automatically broadcasts on `/live`.
+- **Considered:** a database or queue (Redis). Overkill for one process and a 5-hour build.
