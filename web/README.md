@@ -13,7 +13,7 @@ npm run dev          # http://localhost:5173
 ```
 
 The server runs in mock mode until it has an API key, so the office is live right away either way.
-The page only calls its own origin (`/api/*`, `/live`); Vite forwards them to `http://localhost:8787`, so no CORS or blocked cross-origin calls. Server on another laptop? `PROXY_TARGET=http://<ip>:8787 npm run dev`.
+`npm run dev` talks to the team server on Railway (`https://pentagon-production.up.railway.app`) through Vite's proxy: the page only calls its own origin (`/api/*`, `/live`). Local mock server instead: `PROXY_TARGET=http://localhost:8787 npm run dev`. The Vercel build uses `VITE_SERVER_URL` to talk to Railway directly.
 Click anywhere once after opening the page so the browser allows the approval chime.
 
 ## How it works
