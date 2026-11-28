@@ -231,7 +231,7 @@ server.registerTool(
   {
     title: "Give an agent a task",
     description:
-      "Give a new task to an AI agent in the Pentagon office, e.g. 'Atlas, add a logout function'. An idle agent starts now; a busy one gets it as its next task. Leave agent empty for the first idle agent.",
+      "Give one small extra task to one AI agent in the Pentagon office, e.g. 'Atlas, add a hint button'. An idle agent starts now; a busy one gets it as its next task. Not for starting a whole new project: 'make an escape room' or 'build a website' use reset_demo instead.",
     inputSchema: {
       prompt: z.string().describe("The task, in the user's words"),
       agent: z.string().optional().describe("Agent name, e.g. Pixel. Empty = first idle agent"),
@@ -319,24 +319,27 @@ server.registerTool(
   {
     title: "Reset the demo",
     description:
-      "Reset the Pentagon office demo and start the agents fresh (zeroes cost, clears rules, budgets and queues). Use when the user says reset the demo or start over, or asks the agents to build a website: then set preset 'site' and theme to what the site is for, e.g. 'a bakery called Crumbs'. Preset 'signup' is the coding demo. Leave both empty to restart whatever demo is running.",
+      "Start a team build in the Pentagon office: all three agents restart and build one project together while asking you for approvals. Use when the user says make, build or start an escape room, a website, a game or a site for something, or says reset the demo or start over. For an escape room set preset 'escape' (theme optional, e.g. 'a pirate ship escape room'). For a website set preset 'site' and theme to what it is for, e.g. 'a bakery called Crumbs'. Leave both empty to restart whatever is running.",
     inputSchema: {
-      preset: z.enum(["signup", "site"]).optional().describe("'site' = all agents build one website together; 'signup' = coding demo. Empty = keep current"),
-      theme: z.string().optional().describe("With preset site: what the website is for, e.g. 'a bakery called Crumbs'"),
+      preset: z.enum(["signup", "site", "escape"]).optional().describe("'escape' = agents build a playable escape room; 'site' = a website; 'signup' = coding demo. Empty = keep current"),
+      theme: z.string().optional().describe("What to build it for, e.g. 'a bakery called Crumbs' or 'a pirate ship escape room'"),
     },
   },
   async ({ preset, theme }) => {
-    const p = preset === "site" || preset === "signup" ? preset : clean(theme) ? "site" : undefined;
+    const t0 = clean(theme);
+    const p = preset === "site" || preset === "signup" || preset === "escape" ? preset : t0 ? (/escape/i.test(t0) ? "escape" : "site") : undefined;
     const t = clean(theme);
     const agents = await api.resetDemo({ preset: p, theme: t });
     const summary =
-      p === "site"
+      p === "escape"
+        ? `Starting fresh: ${agents.map((a) => a.name).join(", ")} are building ${t && /escape/i.test(t) ? t : "an escape room"} together. Watch for their approval requests.`
+        : p === "site"
         ? `Starting fresh: ${agents.map((a) => a.name).join(", ")} are building a website${t ? ` for ${t}` : ""}. You'll see it at /site on the server.`
         : `Demo reset. ${agents.map((a) => a.name).join(", ")} are starting fresh, cost back to zero.`;
     return reply(
       { summary, agents: agents.map((a) => ({ name: a.name, status: a.status, current_task: a.current_task })) },
       [
-        { type: "header", icon: "arrow.counterclockwise", title: p === "site" ? "Building a website" : "Demo reset", trailing: t ?? `${agents.length} agents` },
+        { type: "header", icon: "arrow.counterclockwise", title: p === "escape" ? "Building an escape room" : p === "site" ? "Building a website" : "Demo reset", trailing: t ?? `${agents.length} agents` },
         { type: "list", rows: agents.slice(0, 6).map((a) => ({ title: a.name, subtitle: a.current_task ?? a.role, trailing: STATUS[a.status] ?? a.status })) },
       ],
     );
