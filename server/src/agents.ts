@@ -316,12 +316,12 @@ function startNext(id: string, epoch = store.epoch) {
   store.assignTask(id, next);
 }
 
-function startDemo() {
+function startDemo(run = true) {
   // Fresh numbers: real mode only shows real tokens.
   for (const a of store.list())
     store.update(a.id, { status: "idle", current_task: null, pending_approval: null, tokens_in: 0, tokens_out: 0, cost_usd: 0, last_action: null });
   for (const a of store.list()) store.update(a.id, { queued_tasks: [], budget_usd: null });
-  if (process.env.AUTOSTART !== "0")
+  if (run)
     for (const [id, [first, ...rest]] of Object.entries(demoTasks()))
       if (store.agents.has(id)) {
         setQueue(id, rest);
@@ -332,7 +332,8 @@ function startDemo() {
 export function startAgents() {
   store.on("task", (id: string, prompt: string) => void runAgent(id, prompt));
   store.on("resumed", (id: string) => startNext(id)); // e.g. resumed after a budget pause
-  startDemo();
+  // AUTOSTART=0: agents boot idle and wait for "make an escape room" (POST /demo/reset), which always starts them.
+  startDemo(process.env.AUTOSTART !== "0");
 }
 
 /** Stop everything, wipe the sandboxes back to the seed project, zero the counters, start the demo tasks again. */

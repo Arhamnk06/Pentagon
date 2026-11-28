@@ -220,3 +220,8 @@ Format:
 - **Picked:** an "escape" preset: same shared-folder mechanism as the website demo, but the agents build "The Locked Study" (story, clues, 3 code locks). `/site/` refreshes itself whenever an agent saves a file, so the presenter never touches the keyboard. The demo ends by playing the game.
 - **Why:** a fun, concrete thing the agents build is a better payoff than a coffee shop page, and it keeps the pitch on "agents build real projects while you supervise by voice" (we rejected playing the game *with* the agents, which blurred that).
 - **Considered:** a scripted "trap" challenge, playing the escape room by voice, keeping the coffee shop. Codes are fixed in the task text so Pixel's clues and Atlas's logic always match.
+
+## Agents wait idle until the voice command (Arham, applied for Nafay, 3:06 PM)
+- **Picked:** with `AUTOSTART=0` the server boots with every agent idle; "Pentagon, make an escape room" (`POST /demo/reset`) always starts them. Railway: `AUTOSTART=0`, `DEMO_PRESET=escape`.
+- **Why:** the live demo opens on a quiet office and the build visibly starts from the voice command.
+- **Considered:** auto-starting on boot (old behaviour). After a redeploy the agents were already busy on the wrong project.
