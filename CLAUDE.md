@@ -36,6 +36,7 @@ VoiceOS (Mac notch)
 - Agents work through queued demo tasks. `POST /demo/reset` starts over; `{"preset":"site"}` switches to the build-a-website demo (result at `/site/`).
 - Rubric coverage and open items: [RUBRIC.md](./RUBRIC.md). Video plan: agents build a website by voice.
 - **Voice is live (Arham, 1:35 PM):** VoiceOS on Arham's Mac → `/mcp` (`bun server.ts --http`, `localhost:8790/mcp`) → Railway server. Tested end to end: voice approvals show on the Vercel office instantly. 9 tools: office status, what's waiting, approve/deny with a note, approve and always allow, allow always, cost, budgets, pause/resume, assign task (queues on busy agents), reset demo incl. "build a website for X". Confirm cards off: the spoken command alone approves. VoiceOS Pro claimed (code WESTERN). Demo script: [mcp/DEMO.md](./mcp/DEMO.md). Details: [mcp/README.md](./mcp/README.md).
+- **Website demo verified with real Haiku (Nafay, 1:37 PM):** agents built the Bean There site for under a cent; denying Pixel's style.css with "dark mode with gold accents" worked; the order form's thank-you works. Ready to record once Railway is redeployed.
 
 ## Roles and folders
 
