@@ -29,7 +29,7 @@ export let siteTheme = process.env.SITE_THEME ?? "a cozy neighborhood coffee sho
 
 const siteTasks = (theme: string): Record<string, string[]> => ({
   pixel: [
-    `Build index.html: a one-page website for ${theme}. Include a hero section with an h1 and a tagline, a short section of 3 highlights or menu items, and an order form with id="order-form" containing a name field, an email field (type="email"), a dropdown of options, and a submit button. Link style.css in the head and app.js at the end of the body. Plain HTML only.`,
+    `Build index.html: a one-page website for ${theme}. Include a hero section with an h1 and a tagline, a short section of 3 highlights or menu items, and an order form with id="order-form" containing a name field, an email field (type="email"), a dropdown of options, and a submit button. Link the stylesheet with exactly <link rel="stylesheet" href="style.css"> in the head and the script with exactly <script src="app.js"></script> at the end of the body (relative paths, no leading slash). Plain HTML only.`,
     `Write style.css for index.html: a warm, modern design that fits ${theme}. Centered layout, a nice system font stack, rounded cards, a styled form and button, and it should look good on a phone too.`,
   ],
   atlas: [
