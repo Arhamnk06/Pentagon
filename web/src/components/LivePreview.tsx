@@ -37,6 +37,29 @@ interface Props {
 export function LivePreview({ preset, theme, collapsed, onToggle }: Props) {
   const [key, setKey] = useState(0);
   const [showCodes, setShowCodes] = useState(false);
+  // Until the agents write the real page, the server shows a "Coming soon" placeholder. Hide it.
+  const [placeholder, setPlaceholder] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    const check = () =>
+      fetch(SITE_URL, { cache: "no-store" })
+        .then((r) => r.text())
+        .then((html) => {
+          if (!alive) return;
+          const isPlaceholder = /<title>\s*coming soon\s*<\/title>/i.test(html) || /agents are building/i.test(html);
+          setPlaceholder((was) => {
+            if (was && !isPlaceholder) setKey((k) => k + 1); // real page arrived: reload the frame
+            return isPlaceholder;
+          });
+        })
+        .catch(() => {});
+    check();
+    const t = window.setInterval(check, 1500);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
+  }, []);
   const escape = preset === "escape";
   const title = escape ? "Escape room the agents are building" : "Website the agents are building";
 
@@ -72,7 +95,7 @@ export function LivePreview({ preset, theme, collapsed, onToggle }: Props) {
           </button>
         </div>
       </header>
-      <iframe key={key} className="preview__frame" src={SITE_URL} title={title} />
+      {placeholder ? <div className="preview__frame preview__frame--empty" /> : <iframe key={key} className="preview__frame" src={SITE_URL} title={title} />}
     </section>
   );
 }

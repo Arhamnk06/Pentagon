@@ -402,3 +402,5 @@ html[data-theme="light"] .desk--floating .desk__head .pill { font-size: 10px; pa
 .floor--preview .scene__hint { display: none; }
 .floor--preview .scene__head h2 { font-size: 26px; }
 .floor--preview .scene__nav button { padding: 6px 10px; font-size: 12px; }
+
+.preview__frame--empty { background: #0f1115; }
