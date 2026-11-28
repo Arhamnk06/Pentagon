@@ -361,3 +361,39 @@ html[data-theme="light"] .desk--floating .desk__head .pill { font-size: 10px; pa
 .scene__build i { position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: #4ade80; transition: width 0.25s linear; }
 .scene__build.is-done { background: #16a34a; color: #fff; }
 .scene__build.is-done i { background: #bbf7d0; }
+
+/* ---------- Live preview of what the agents are building ---------- */
+.floor { position: relative; }
+.floor--preview { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 320px; }
+.preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 12px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px -24px rgb(15 23 42 / 0.45);
+}
+.preview__bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #0f172a; color: #e2e8f0; }
+.preview__titles { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.preview__titles b { font-size: 14px; color: #fff; }
+.preview__titles span { font-size: 12px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview__actions { display: flex; gap: 6px; }
+.preview__actions .btn--ghost { background: transparent; color: #e2e8f0; border-color: rgb(255 255 255 / 0.2); text-decoration: none; }
+.preview__actions .btn--ghost:hover { border-color: #fff; color: #fff; }
+.preview__live { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 4px rgb(239 68 68 / 0.25); animation: blink 1.2s infinite; flex: none; }
+.preview__frame { flex: 1; width: 100%; border: 0; background: #fff; }
+.preview-pill {
+  position: absolute; right: 336px; top: 14px; z-index: 6;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px; border-radius: 999px; border: none;
+  background: #0f172a; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 10px 30px -10px rgb(15 23 42 / 0.5);
+}
+@media (max-width: 1100px) {
+  .floor--preview { grid-template-columns: 1fr; }
+  .preview { min-height: 480px; }
+  .preview-pill { right: 14px; }
+}

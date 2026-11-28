@@ -5,6 +5,8 @@ import type { Agent, Rule } from "./types";
 const DIRECT = (import.meta.env.VITE_SERVER_URL || "").replace(/\/+$/, "");
 const BASE = DIRECT || "/api";
 declare const __PROXY_TARGET__: string;
+/** The site the agents are building. Same-origin through the Vite proxy in dev, direct on Vercel. */
+export const SITE_URL = DIRECT ? `${DIRECT}/site/` : "/site/";
 export const SERVER_URL = DIRECT || (typeof __PROXY_TARGET__ === "string" ? __PROXY_TARGET__ : "http://localhost:8787");
 export const LIVE_URL = DIRECT
   ? DIRECT.replace(/^http/, "ws") + "/live"
@@ -26,6 +28,8 @@ const withNote = (note?: string) => (note && note.trim() ? { note: note.trim() }
 export interface Health {
   ok: boolean;
   mock: boolean;
+  preset?: string;
+  site_theme?: string | null;
   model?: string;
   last_served_model?: string | null;
 }

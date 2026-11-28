@@ -29,3 +29,7 @@ Against Nafay's live server: `PROXY_TARGET=https://bookish-space-fiesta-r4gj94ww
 - `src/styles.css`: all styling, plain CSS. Status colors: green working, slate idle, **red waiting**, grey paused (matches `mcp/DEMO.md`).
 
 Only uses what's in [../API.md](../API.md).
+
+## Live preview (presets "site" and "escape")
+
+When `GET /` reports `preset: "site"` or `"escape"`, a **Live preview** panel takes the middle of the screen with an iframe of `/site/` (what the agents are building). The server's page reloads itself when an agent saves a file. In dev, Vite proxies `/site` and `/site-version` so that works locally; on Vercel it loads `VITE_SERVER_URL/site/` directly. Escape room lock codes are behind the **Codes** button: 714, 305, 926.

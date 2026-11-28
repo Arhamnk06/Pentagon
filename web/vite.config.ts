@@ -14,6 +14,9 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": { target, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, "") },
+      // the live preview of what the agents build (preset "site" / "escape"); its auto-refresh polls /site-version
+      "/site-version": { target, changeOrigin: true },
+      "/site": { target, changeOrigin: true },
       // changeOrigin sets Host (Codespaces routes by it); origin header matches the server for the same reason.
       "/live": { target, ws: true, changeOrigin: true, secure: true, headers: { origin: target } },
     },
