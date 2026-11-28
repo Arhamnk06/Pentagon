@@ -474,3 +474,13 @@ code { font-family: var(--mono); background: var(--panel-2); padding: 2px 6px; b
 .alert__all:hover { filter: brightness(0.95); }
 .alert__all:active { transform: scale(0.97); }
 .alert__all:disabled { opacity: 0.7; cursor: wait; }
+
+/* Typed tasks, for when voice isn't around */
+.promptbar { display: flex; align-items: center; gap: 8px; padding: 8px 28px; background: #0f172a; border-bottom: 1px solid #1e293b; }
+.promptbar select, .promptbar input { height: 38px; border-radius: 10px; border: 1px solid #334155; background: #111827; color: #e2e8f0; font: inherit; font-size: 14px; padding: 0 12px; }
+.promptbar input { flex: 1; min-width: 0; }
+.promptbar input:focus, .promptbar select:focus { outline: 2px solid #5eead4; outline-offset: 0; }
+.promptbar button { height: 38px; padding: 0 18px; border: none; border-radius: 10px; background: #5eead4; color: #042f2e; font: inherit; font-weight: 800; cursor: pointer; }
+.promptbar button:disabled { opacity: 0.5; cursor: default; }
+.promptbar__ok { color: #86efac; font-size: 13px; white-space: nowrap; }
+.promptbar__err { color: #fca5a5; font-size: 13px; white-space: nowrap; }

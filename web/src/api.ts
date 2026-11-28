@@ -43,6 +43,8 @@ export const api = {
   pause: (id: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/pause`, {}),
   resume: (id: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/resume`, {}),
   resetDemo: () => request<Agent[]>("POST", "/demo/reset", {}),
+  resetPreset: (preset: string, theme?: string) => request<Agent[]>("POST", "/demo/reset", theme ? { preset, theme } : { preset }),
+  assignTask: (prompt: string, agentId?: string) => request<Agent>("POST", "/tasks", agentId ? { agent_id: agentId, prompt } : { prompt }),
   rules: () => request<Rule[]>("GET", "/rules"),
   deleteRule: (id: string) => request<Rule[]>("DELETE", `/rules/${encodeURIComponent(id)}`),
 };

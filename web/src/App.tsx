@@ -3,6 +3,7 @@ import { OfficeScene } from "./components/OfficeScene";
 import { LivePreview, hasPreview, usePreset } from "./components/LivePreview";
 import { Feed } from "./components/Feed";
 import { RulesStrip } from "./components/RulesStrip";
+import { PromptBar } from "./components/PromptBar";
 import { Toasts } from "./components/Toasts";
 import { TopBar } from "./components/TopBar";
 import { SERVER_URL } from "./api";
@@ -59,6 +60,8 @@ export default function App() {
           </>
         )}
       </div>
+
+      <PromptBar agents={agents} />
 
       <RulesStrip rules={rules} agents={agents} onRemove={(id) => void actions.removeRule(id).catch(() => {})} />
 
