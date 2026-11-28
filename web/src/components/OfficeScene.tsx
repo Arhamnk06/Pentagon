@@ -231,7 +231,7 @@ function buildMech(color: THREE.Color) {
   mk(new THREE.CylinderGeometry(0.055, 0.065, 0.1, 12), joint, g, 0, 1.72, 0);
   const head = mk(new THREE.SphereGeometry(0.2, 32, 22), shell, g, 0, 1.93, 0);
   head.scale.set(1, 1.08, 1.04);
-  const visor = mk(new THREE.SphereGeometry(0.206, 32, 16, -1.0, 2.0, 1.15, 0.75), visorMat, g, 0, 1.93, 0);
+  const visor = mk(new THREE.SphereGeometry(0.206, 32, 16, Math.PI / 2 - 1.0, 2.0, 1.15, 0.75), visorMat, g, 0, 1.93, 0);
   visor.scale.set(1, 1.08, 1.04);
   visor.castShadow = false;
   const eyeGeo = new THREE.CapsuleGeometry(0.022, 0.03, 4, 8);
