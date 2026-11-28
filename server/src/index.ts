@@ -7,6 +7,8 @@ import { store } from "./store.js";
 import { startMock, resetMock } from "./mock.js";
 import { startAgents, resetAgents, enqueueTask, MODEL, lastServedModel, preset, siteTheme, SITE_DIR } from "./agents.js";
 import type { LiveMessage } from "./types.js";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
 
 const PORT = Number(process.env.PORT ?? 8787);
 // Real Claude agents when a key is set, unless MOCK=1 forces the simulator.
@@ -25,7 +27,7 @@ const agentOr404 = (req: Request, res: Response) => {
 const note = (req: Request) => (typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim() : undefined);
 
 app.get("/", (_req, res) =>
-  res.json({ ok: true, mock: MOCK, model: MOCK ? null : MODEL, last_served_model: MOCK ? null : lastServedModel, preset, site_theme: preset === "site" ? siteTheme : null, docs: "see API.md" }),
+  res.json({ ok: true, mock: MOCK, model: MOCK ? null : MODEL, last_served_model: MOCK ? null : lastServedModel, preset, site_theme: preset === "signup" ? null : siteTheme, docs: "see API.md" }),
 );
 app.get("/agents", (_req, res) => res.json(store.list()));
 app.get("/agents/:id", (req, res) => {
@@ -144,7 +146,7 @@ app.post("/budget", (req, res) => {
 // Body (optional): { preset: "signup" | "site", theme: "a bakery called Crumbs" }. Both stick for later resets.
 app.post("/demo/reset", (req, res) => {
   const p = req.body?.preset;
-  if (p !== undefined && p !== "signup" && p !== "site") return res.status(400).json({ error: 'preset must be "signup" or "site"' });
+  if (p !== undefined && p !== "signup" && p !== "site" && p !== "escape") return res.status(400).json({ error: 'preset must be "signup", "site" or "escape"' });
   const theme = typeof req.body?.theme === "string" && req.body.theme.trim() ? req.body.theme.trim() : undefined;
   store.clearRules();
   if (MOCK) resetMock();
@@ -155,9 +157,22 @@ app.post("/demo/reset", (req, res) => {
 // The website the agents are building (preset "site"). No caching, so a refresh shows their latest edit.
 // "/site" without the slash would load the page but break its relative style.css/app.js links.
 app.use("/site", (req, res, next) => (req.originalUrl === "/site" ? res.redirect(301, "/site/") : next()));
+// The page refreshes itself when an agent saves a file, so nobody touches the keyboard during the demo.
+const AUTO_RELOAD = `<script>(()=>{let v;setInterval(async()=>{try{const n=await (await fetch("/site-version",{cache:"no-store"})).text();if(v&&n!==v)location.reload();v=n}catch{}},1000)})()</script>`;
+app.get("/site-version", (_req, res) => {
+  let v = 0;
+  try { for (const f of readdirSync(SITE_DIR)) v = Math.max(v, statSync(path.join(SITE_DIR, f)).mtimeMs); } catch {}
+  res.set("Cache-Control", "no-store").type("text").send(String(v));
+});
+app.get(["/site/", "/site/index.html"], (_req, res, next) => {
+  const file = path.join(SITE_DIR, "index.html");
+  if (!existsSync(file)) return next();
+  const html = readFileSync(file, "utf8");
+  res.set("Cache-Control", "no-store").type("html").send(/<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${AUTO_RELOAD}</body>`) : html + AUTO_RELOAD);
+});
 app.use("/site", express.static(SITE_DIR, { etag: false, lastModified: false, setHeaders: (r) => r.setHeader("Cache-Control", "no-store") }));
 // Agents sometimes link "/style.css" or "/app.js" (absolute). Serve those from the site too.
-app.get(["/style.css", "/app.js"], (req, res, next) => (preset === "site" ? res.sendFile(req.path.slice(1), { root: SITE_DIR, headers: { "Cache-Control": "no-store" } }, (e) => e && next()) : next()));
+app.get(["/style.css", "/app.js"], (req, res, next) => (preset !== "signup" ? res.sendFile(req.path.slice(1), { root: SITE_DIR, headers: { "Cache-Control": "no-store" } }, (e) => e && next()) : next()));
 
 const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/live" });

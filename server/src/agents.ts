@@ -23,8 +23,10 @@ export const SITE_DIR = path.join(WORKSPACES, "site");
 // - "signup": each agent has its own copy of a tiny signup service with failing tests (server/seed).
 // - "site":   all three agents build ONE small website together in a shared folder (server/seed-site),
 //             served live at /site/ so the demo can open what they built.
-export type Preset = "signup" | "site";
-export let preset: Preset = process.env.DEMO_PRESET === "site" ? "site" : "signup";
+// - "escape": same as "site", but the team builds a small playable escape room game (server/seed-escape).
+//             Picked automatically when "site" is asked for with a theme that mentions an escape room.
+export type Preset = "signup" | "site" | "escape";
+export let preset: Preset = process.env.DEMO_PRESET === "site" || process.env.DEMO_PRESET === "escape" ? process.env.DEMO_PRESET : "signup";
 export let siteTheme = process.env.SITE_THEME ?? "a cozy neighborhood coffee shop called Bean There";
 
 const siteTasks = (theme: string): Record<string, string[]> => ({
@@ -38,6 +40,24 @@ const siteTasks = (theme: string): Record<string, string[]> => ({
   nova: [
     "Run `npm test` to check the website, then report in one or two sentences what's missing or broken. Don't change any files.",
     "Run `npm test` again and report whether the website passes all checks now. If something still fails, say who should fix it (Pixel does index.html and style.css, Atlas does app.js).",
+  ],
+});
+
+const DEFAULT_ROOM = "an escape room called The Locked Study, set in a dusty Victorian study";
+// "an escape room" on its own gets the default room; anything more specific ("a pirate ship escape room") is used as is.
+const roomTheme = () => (/escape/i.test(siteTheme) && !/^\s*(an? )?escape room\W*$/i.test(siteTheme) ? siteTheme : DEFAULT_ROOM);
+
+const escapeTasks = (theme: string): Record<string, string[]> => ({
+  pixel: [
+    `Build index.html: a one-page escape room game, ${theme}. Include an h1 with the room's name, a short story (2 or 3 sentences: the player is locked in and must open 3 locks to escape), 3 clue cards, and 3 locks as elements with id="lock-1", id="lock-2" and id="lock-3" that each say "Locked". The clues must lead to these codes: lock 1 = 714 (for example, the clock stopped at 7:14), lock 2 = 305 (for example, 3 books, 0 candles, 5 keys), lock 3 = 926 (for example, a portrait dated 1926, last three digits). Below the locks: a text input with id="code-input" (placeholder "Enter a code"), a button with id="code-submit" ("Try code") and an empty div with id="message". Link the stylesheet with exactly <link rel="stylesheet" href="style.css"> in the head and the script with exactly <script src="app.js"></script> at the end of the body (relative paths, no leading slash). Plain HTML only, no inline scripts.`,
+    `Write style.css for index.html: a moody, atmospheric design that fits ${theme}. Centered layout, a nice font stack, clue cards as cards, the 3 locks as big padlock-style boxes in a row that look clearly different (e.g. green and glowing) when they have the class "open", a styled code box and button, and it should look good on a phone too.`,
+  ],
+  atlas: [
+    `Write app.js for the escape room game (plain JavaScript, no libraries). The codes, in order: lock 1 = "714", lock 2 = "305", lock 3 = "926". When the button #code-submit is clicked, or Enter is pressed in #code-input: if the code opens the next locked lock, add the class "open" to that lock, change its text to "Unlocked", and show a short success line in #message; otherwise show "Wrong code, try again." in #message. Clear the input after each try. When all 3 locks are open, show a big "You escaped!" message in #message. Pixel is writing index.html at the same time, so read it first if it exists.`,
+  ],
+  nova: [
+    "Run `npm test` to check the escape room game, then report in one or two sentences what's missing or broken. Don't change any files.",
+    "Run `npm test` again and report whether the escape room passes all checks now. If something still fails, say who should fix it (Pixel does index.html and style.css, Atlas does app.js).",
   ],
 });
 
@@ -58,7 +78,7 @@ const SIGNUP_TASKS: Record<string, string[]> = {
     "Write docs/signup.md: a five-line guide to calling signup(), including the errors it can throw.",
   ],
 };
-const demoTasks = () => (preset === "site" ? siteTasks(siteTheme) : SIGNUP_TASKS);
+const demoTasks = () => (preset === "escape" ? escapeTasks(roomTheme()) : preset === "site" ? siteTasks(siteTheme) : SIGNUP_TASKS);
 const NEXT_TASK_DELAY_MS = Number(process.env.NEXT_TASK_DELAY_MS ?? 4000);
 // Remaining tasks live on the agent itself (agent.queued_tasks) so /web and /mcp can show "up next".
 const queueOf = (id: string) => store.agents.get(id)?.queued_tasks ?? [];
@@ -122,10 +142,10 @@ const tools: Anthropic.Beta.BetaTool[] = [
 const ALLOWED_COMMANDS = /^(npm (test|run \w[\w:-]*|t)|node(\s|$)|git (status|diff|log)|ls|dir|cat |type |echo )/;
 
 function sandbox(id: string) {
-  const dir = preset === "site" ? SITE_DIR : path.join(WORKSPACES, id);
+  const dir = preset === "signup" ? path.join(WORKSPACES, id) : SITE_DIR;
   if (!existsSync(dir)) {
     mkdirSync(WORKSPACES, { recursive: true });
-    cpSync(path.join(SERVER_DIR, preset === "site" ? "seed-site" : "seed"), dir, { recursive: true });
+    cpSync(path.join(SERVER_DIR, { signup: "seed", site: "seed-site", escape: "seed-escape" }[preset]), dir, { recursive: true });
   }
   return dir;
 }
@@ -209,7 +229,7 @@ export async function runAgent(id: string, task: string) {
   };
   const agent = store.agents.get(id)!;
   const root = sandbox(id);
-  const system = `You are ${agent.name}, a ${agent.role} on a small software team, working in a small sandboxed project${preset === "site" ? " (a website the whole team builds together; teammates: Pixel = index.html and style.css, Atlas = app.js, Nova = testing)" : ""}. A human supervises you by voice.
+  const system = `You are ${agent.name}, a ${agent.role} on a small software team, working in a small sandboxed project${preset !== "signup" ? ` (${preset === "escape" ? "a small escape room web game" : "a website"} the whole team builds together; teammates: Pixel = index.html and style.css, Atlas = app.js, Nova = testing)` : ""}. A human supervises you by voice.
 Work in a few focused steps. Read before you change things. Writing files and running commands need the human's approval: give a short, plain-English reason, since it is read aloud.
 If the human denies something and gives an instruction, your very next step must follow that instruction. When done, reply with one short sentence summarizing what you did.`;
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: task }];
@@ -312,6 +332,9 @@ export function startAgents() {
 export function resetAgents(opts: { preset?: Preset; theme?: string } = {}) {
   if (opts.preset) preset = opts.preset;
   if (opts.theme) siteTheme = opts.theme;
+  // "Build an escape room" arrives as preset "site" with that theme: use the escape room project.
+  if (preset === "site" && /escape room/i.test(siteTheme)) preset = "escape";
+  if (preset === "escape" && opts.preset === "escape" && !opts.theme && !/escape/i.test(siteTheme)) siteTheme = DEFAULT_ROOM;
   store.cancelAll();
   running.clear();
   rmSync(WORKSPACES, { recursive: true, force: true });

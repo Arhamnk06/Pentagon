@@ -57,8 +57,9 @@ interface PendingApproval {
 | GET | `/rules` | | `Rule[]`, the "always allow" rules |
 | POST | `/rules` | `{ match: string, agent_id?: string }` | `Rule`. Future approvals whose action contains `match` (case-insensitive) are auto-approved, for that agent or any agent. Also releases anything already waiting that matches. |
 | DELETE | `/rules/:id` | | `Rule[]` |
-| POST | `/demo/reset` | `{ preset?: "signup" \| "site", theme?: string }` | `Agent[]`: stops every agent, restores their projects, zeroes tokens/cost, clears rules/budgets/queues, restarts the demo tasks. `preset` and `theme` stick for later resets. Use before each rehearsal. |
-| GET | `/site/` | | **Preset "site" only:** the website the agents are building, served live (no cache, refresh to see their latest edit). |
+| POST | `/demo/reset` | `{ preset?: "signup" \| "site" \| "escape", theme?: string }` | `Agent[]`: stops every agent, restores their projects, zeroes tokens/cost, clears rules/budgets/queues, restarts the demo tasks. `preset` and `theme` stick for later resets. Use before each rehearsal. |
+| GET | `/site/` | | **Presets "site" and "escape":** what the agents are building, served live. The page **refreshes itself** within a second whenever an agent saves a file. |
+| GET | `/site-version` | | Latest file change time in the site folder (used by the auto-refresh). |
 
 `Rule` = `{ id: "rule_1", agent_id: string | null, match: string, created_at: string, uses: number }`. `/demo/reset` clears all rules, budgets and queued tasks.
 
@@ -99,5 +100,7 @@ See [`fixtures/agents.json`](./fixtures/agents.json): three agents, one working,
 
 - `signup` (default): each agent has its own copy of a tiny signup service with 2 failing tests.
 - `site`: all three agents build **one website together** in a shared folder. Pixel writes `index.html` and `style.css`, Atlas writes `app.js` (the order form), Nova runs `npm test` (checks the page is wired up). The result is live at `/site/`. Pick the subject with `theme`, e.g. `"a bakery called Crumbs"` (default: a coffee shop called Bean There).
+
+- `escape`: like `site`, but the team builds a small **playable escape room** ("The Locked Study": story, 3 clues, 3 locks with codes 714, 305, 926). Pixel writes index.html and style.css, Atlas writes app.js (the lock logic), Nova runs `npm test` (11 checks). Picked automatically when `site` is requested with a theme containing "escape room", so the existing voice command "build a website for an escape room" works. A more specific theme ("a pirate ship escape room") changes the setting.
 
 Switch: `curl -X POST <server>/demo/reset -H 'content-type: application/json' -d '{"preset":"site","theme":"a bakery called Crumbs"}'`. Or start the server with `DEMO_PRESET=site`.

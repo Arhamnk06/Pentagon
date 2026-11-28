@@ -215,3 +215,8 @@ Format:
 - **Picked:** the office as a toy colony in three.js: a hex tile per agent with a mech robot, copper domes, pods and walking bots on a desert, tile outline glowing by state (red = waiting, yellow-green = working). Compact approval cards float above each agent, re-projected every frame; `?view=classic` keeps the 2D desks.
 - **Why:** Design (15) and Innovation (20): the agents read as a living world, and a red-glowing tile is impossible to miss on stage. three.js is one dependency, no asset files, everything is built from primitives.
 - **Considered:** CSS-only isometric (looked flat), a game engine or GLB models (too heavy and slow to make in 2 hours).
+
+## Demo project: agents build a playable escape room (team, 2:05 PM)
+- **Picked:** an "escape" preset: same shared-folder mechanism as the website demo, but the agents build "The Locked Study" (story, clues, 3 code locks). `/site/` refreshes itself whenever an agent saves a file, so the presenter never touches the keyboard. The demo ends by playing the game.
+- **Why:** a fun, concrete thing the agents build is a better payoff than a coffee shop page, and it keeps the pitch on "agents build real projects while you supervise by voice" (we rejected playing the game *with* the agents, which blurred that).
+- **Considered:** a scripted "trap" challenge, playing the escape room by voice, keeping the coffee shop. Codes are fixed in the task text so Pixel's clues and Atlas's logic always match.
