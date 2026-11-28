@@ -10,7 +10,11 @@ npm install
 npm run dev          # http://localhost:8787, ws://localhost:8787/live
 ```
 
-Right now it runs in **mock mode** (default): agents load from `../fixtures/agents.json` and a simulator makes them work, burn tokens and ask for approvals every few seconds, so `/web` and `/mcp` can build against a live server. `MOCK=0` turns the simulator off (for when real Claude agent loops land).
+**Two modes, picked automatically:**
+- **Real agents** when `server/.env` has `ANTHROPIC_API_KEY=sk-ant-...`. Atlas, Nova and Pixel start real Claude loops on their demo tasks (see `DEMO_TASKS` in `src/agents.ts`). Each works in its own copy of `seed/` under `workspace/<id>` (gitignored). Writing a file or running a command waits for approve/deny. Delete `workspace/` to reset the demo.
+- **Mock mode** when there's no key (or `MOCK=1`): agents load from `../fixtures/agents.json` and a simulator fakes work and approvals, so `/web` and `/mcp` can build without spending tokens.
+
+Windows (PowerShell): same commands; use `curl.exe` instead of `curl`, or just open the URLs in a browser.
 
 Quick test:
 ```bash
@@ -24,7 +28,9 @@ curl -X POST localhost:8787/agents/nova/deny -H 'content-type: application/json'
 
 - `src/types.ts`: the Agent shape from API.md.
 - `src/store.ts`: in-memory state. Real agent loops call `store.addUsage()`, `store.log()`, `await store.requestApproval(id, action, reason)` (resolves with `{decision, note}` when the human answers), and `await store.untilResumed(id)` between steps.
-- `src/mock.ts`: fake activity. Replace with real loops.
+- `src/agents.ts`: real Claude agent loops, tools (`list_files`, `read_file`, `write_file`*, `run_command`*; * = needs approval), sandbox + command allowlist.
+- `src/mock.ts`: fake activity for mock mode.
+- `seed/`: the tiny signup project agents work on (2 of 4 tests fail on purpose).
 - `src/index.ts`: routes + websocket.
 
-Env: `PORT` (8787), `MOCK` (1), `PRICE_IN` / `PRICE_OUT` ($ per 1M tokens, 4 / 20), and later `ANTHROPIC_API_KEY`, `AGENT_MODEL` in `server/.env`.
+Env (in `server/.env` or the shell): `ANTHROPIC_API_KEY`, `PORT` (8787), `MOCK=1` to force mock, `AUTOSTART=0` to not start demo tasks on boot, `AGENT_MODEL` (claude-opus-5-5), `AGENT_EFFORT` (low), `AGENT_MAX_STEPS` (15), `PRICE_IN` / `PRICE_OUT` ($ per 1M tokens, 4 / 20).

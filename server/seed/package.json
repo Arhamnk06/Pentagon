@@ -1,0 +1,6 @@
+{
+  "name": "acme-signup",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}

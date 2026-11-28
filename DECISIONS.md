@@ -97,3 +97,18 @@ Format:
 - **Picked:** a single store object; an agent calls `await requestApproval()` and the `/approve` or `/deny` route resolves that promise.
 - **Why:** pausing a real agent mid-loop becomes one line, and every change automatically broadcasts on `/live`.
 - **Considered:** a database or queue (Redis). Overkill for one process and a 5-hour build.
+
+## Real agents: own loop, sandbox folder, allowlist (Nafay, 11:55 AM)
+- **Picked:** a manual tool loop with 4 tools (`list_files`, `read_file`, `write_file`, `run_command`); the last two pause for approval and the tool asks Claude for a one-line `reason` that becomes the notch card text. Each agent works in its own copy of a tiny signup project with 2 failing tests.
+- **Why:** the approval is spoken, so the reason has to come from the agent in plain English. Per-agent sandboxes plus a command allowlist (`npm test`, `node`, `git status`…) and path checks mean nothing can touch the real laptop, on Windows or Mac.
+- **Considered:** letting agents work on our actual repo (risky on stage), and fake tasks (not "real agents").
+
+## Effort low + server-side fallback (Nafay, 11:55 AM)
+- **Picked:** `claude-opus-5-5` at effort `low`, with the API's `fallbacks: "default"` so a rare refusal falls back instead of failing.
+- **Why:** short tasks don't need deep thinking; low effort keeps each step fast on stage and cheap. Fallback keeps the demo from stalling.
+- **Considered:** Haiku 5.5 for cost. Kept Opus for reliable tool use; switch with `AGENT_MODEL` if latency hurts.
+
+## Auto mode switch on API key (Nafay, 11:55 AM)
+- **Picked:** real agents if `ANTHROPIC_API_KEY` is set, mock otherwise (`MOCK=1` forces mock).
+- **Why:** teammates without a key still get a working server; nobody has to remember a flag.
+- **Considered:** a required `MOCK` flag. Easy to forget and confusing.

@@ -4,10 +4,15 @@ import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { store } from "./store.js";
 import { startMock } from "./mock.js";
+import { startAgents } from "./agents.js";
 import type { LiveMessage } from "./types.js";
 
+try {
+  process.loadEnvFile(".env"); // server/.env, holds ANTHROPIC_API_KEY
+} catch {}
 const PORT = Number(process.env.PORT ?? 8787);
-const MOCK = process.env.MOCK !== "0";
+// Real Claude agents when a key is set, unless MOCK=1 forces the simulator.
+const MOCK = process.env.MOCK === "1" || !process.env.ANTHROPIC_API_KEY;
 
 store.load();
 const app = express();
@@ -89,4 +94,5 @@ store.on("live", (msg: LiveMessage) => {
 });
 
 if (MOCK) startMock();
-server.listen(PORT, () => console.log(`server on http://localhost:${PORT} (mock=${MOCK}), live at ws://localhost:${PORT}/live`));
+else startAgents();
+server.listen(PORT, () => console.log(`server on http://localhost:${PORT} (${MOCK ? "MOCK agents" : "REAL Claude agents"}), live at ws://localhost:${PORT}/live`));

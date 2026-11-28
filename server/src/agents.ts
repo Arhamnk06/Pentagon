@@ -1,0 +1,217 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { exec } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { store } from "./store.js";
+
+// Real agent loops on the Claude API. Each agent works in its own sandbox folder
+// (server/workspace/<id>, copied from server/seed) and must get human approval
+// before writing a file or running a command.
+
+const MODEL = process.env.AGENT_MODEL ?? "claude-opus-5-5";
+const EFFORT = (process.env.AGENT_EFFORT ?? "low") as "low" | "medium" | "high";
+const MAX_STEPS = Number(process.env.AGENT_MAX_STEPS ?? 15);
+const SERVER_DIR = fileURLToPath(new URL("..", import.meta.url));
+const SEED = path.join(SERVER_DIR, "seed");
+const WORKSPACES = path.join(SERVER_DIR, "workspace");
+
+// What each agent works on when the server starts.
+export const DEMO_TASKS: Record<string, string> = {
+  atlas: "Add input validation to signup() in src/signup.js: reject invalid email formats with an 'Invalid email' error and passwords shorter than 8 characters with a 'Password too short' error.",
+  nova: "Run the test suite with `npm test`, then report which tests fail and why. Don't change source files, just report.",
+  pixel: "Rewrite README.md so it is a friendly two-paragraph intro to the signup service for new developers.",
+};
+
+let client: Anthropic | undefined; // created lazily, after server/.env is loaded
+
+const tools: Anthropic.Beta.BetaTool[] = [
+  {
+    name: "list_files",
+    description: "List all files in the project (recursive). No approval needed.",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "read_file",
+    description: "Read a text file in the project. No approval needed.",
+    input_schema: {
+      type: "object",
+      properties: { path: { type: "string", description: "Path relative to the project root" } },
+      required: ["path"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "write_file",
+    description: "Create or overwrite a file. A human must approve this first, so give a short reason.",
+    input_schema: {
+      type: "object",
+      properties: {
+        path: { type: "string" },
+        content: { type: "string", description: "Full new file content" },
+        reason: { type: "string", description: "One short sentence the human hears, e.g. 'Add email validation'" },
+      },
+      required: ["path", "content", "reason"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "run_command",
+    description: "Run a shell command in the project folder (e.g. `npm test`). A human must approve this first, so give a short reason.",
+    input_schema: {
+      type: "object",
+      properties: {
+        command: { type: "string" },
+        reason: { type: "string", description: "One short sentence the human hears, e.g. 'See which tests fail'" },
+      },
+      required: ["command", "reason"],
+      additionalProperties: false,
+    },
+  },
+];
+
+const ALLOWED_COMMANDS = /^(npm (test|run \w[\w:-]*|t)|node(\s|$)|git (status|diff|log)|ls|dir|cat |type |echo )/;
+
+function sandbox(id: string) {
+  const dir = path.join(WORKSPACES, id);
+  if (!existsSync(dir)) {
+    mkdirSync(WORKSPACES, { recursive: true });
+    cpSync(SEED, dir, { recursive: true });
+  }
+  return dir;
+}
+
+/** Resolve a model-supplied path and refuse anything outside the sandbox. */
+function safePath(root: string, p: string) {
+  const full = path.resolve(root, p);
+  if (full !== root && !full.startsWith(root + path.sep)) throw new Error(`Path ${p} is outside the project`);
+  return full;
+}
+
+function listFiles(root: string, dir = root): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    if (name === "node_modules" || name.startsWith(".")) return [];
+    const full = path.join(dir, name);
+    return statSync(full).isDirectory() ? listFiles(root, full) : [path.relative(root, full).split(path.sep).join("/")];
+  });
+}
+
+function runCommand(cwd: string, command: string): Promise<string> {
+  return new Promise((resolve) => {
+    // exec uses cmd.exe on Windows and /bin/sh on macOS/Linux.
+    exec(command, { cwd, timeout: 30_000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+      const out = `${stdout}${stderr}`.trim().slice(-4000);
+      resolve(`${err ? `Exit code ${err.code ?? "?"}\n` : "Exit code 0\n"}${out || "(no output)"}`);
+    });
+  });
+}
+
+const short = (s: string, n = 70) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+
+async function runTool(id: string, root: string, block: Anthropic.Beta.BetaToolUseBlock): Promise<string> {
+  const input = block.input as Record<string, string>;
+  switch (block.name) {
+    case "list_files":
+      store.log(id, "Listed project files");
+      return listFiles(root).join("\n");
+    case "read_file": {
+      const text = readFileSync(safePath(root, input.path), "utf8");
+      store.log(id, `Read ${input.path}`);
+      return text.slice(0, 20_000);
+    }
+    case "write_file": {
+      const full = safePath(root, input.path);
+      const d = await store.requestApproval(id, `Write file: ${input.path}`, input.reason ?? "");
+      if (d.decision === "deny") return `The human DENIED writing ${input.path}.${d.note ? ` Their instruction: ${d.note}.` : ""} Do not retry the same thing.`;
+      mkdirSync(path.dirname(full), { recursive: true });
+      writeFileSync(full, input.content);
+      store.log(id, `Wrote ${input.path}`);
+      return `Wrote ${input.path}.${d.note ? ` Note from the human: ${d.note}` : ""}`;
+    }
+    case "run_command": {
+      const cmd = (input.command ?? "").trim();
+      if (!ALLOWED_COMMANDS.test(cmd)) return `Command not allowed in this sandbox: ${cmd}. Allowed: npm test, npm run <script>, node, git status/diff/log, ls/dir, cat/type, echo.`;
+      const d = await store.requestApproval(id, `Run command: ${cmd}`, input.reason ?? "");
+      if (d.decision === "deny") return `The human DENIED running \`${cmd}\`.${d.note ? ` Their instruction: ${d.note}.` : ""} Do not retry the same command.`;
+      const out = await runCommand(root, cmd);
+      store.log(id, `Ran ${short(cmd, 40)}: ${out.split("\n")[0]}`);
+      return `${d.note ? `Note from the human: ${d.note}\n` : ""}${out}`;
+    }
+    default:
+      return `Unknown tool ${block.name}`;
+  }
+}
+
+const running = new Set<string>();
+
+export async function runAgent(id: string, task: string) {
+  if (running.has(id)) return;
+  running.add(id);
+  const agent = store.agents.get(id)!;
+  const root = sandbox(id);
+  const system = `You are ${agent.name}, a ${agent.role} on a small software team, working in a sandboxed Node.js project. A human supervises you by voice.
+Work in a few focused steps. Read before you change things. Writing files and running commands need the human's approval: give a short, plain-English reason, since it is read aloud.
+If the human denies something, follow their instruction instead. When done, reply with one short sentence summarizing what you did.`;
+  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: task }];
+
+  store.update(id, { status: "working", current_task: task, pending_approval: null });
+  try {
+    for (let step = 0; step < MAX_STEPS; step++) {
+      await store.untilResumed(id);
+      client ??= new Anthropic();
+      const res = await client.beta.messages.create({
+        model: MODEL,
+        max_tokens: 16000,
+        system,
+        tools,
+        messages,
+        output_config: { effort: EFFORT },
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+      });
+      store.addUsage(id, res.usage.input_tokens, res.usage.output_tokens);
+      messages.push({ role: "assistant", content: res.content });
+
+      if (res.stop_reason === "refusal") {
+        store.log(id, "Declined this task");
+        break;
+      }
+      const toolUses = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+      if (res.stop_reason !== "tool_use" || toolUses.length === 0) {
+        const text = res.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join(" ").trim();
+        store.log(id, `Finished: ${short(text || task, 120)}`);
+        break;
+      }
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      for (const block of toolUses) {
+        let content: string;
+        let is_error = false;
+        try {
+          content = await runTool(id, root, block);
+        } catch (e) {
+          content = `Error: ${(e as Error).message}`;
+          is_error = true;
+        }
+        await store.untilResumed(id);
+        results.push({ type: "tool_result", tool_use_id: block.id, content, is_error });
+      }
+      messages.push({ role: "user", content: results });
+      store.update(id, { status: "working" });
+    }
+  } catch (e) {
+    console.error(`[${id}]`, e);
+    store.log(id, `Error: ${short((e as Error).message, 100)}`);
+  } finally {
+    running.delete(id);
+    store.update(id, { status: "idle", current_task: null, pending_approval: null });
+  }
+}
+
+export function startAgents() {
+  // Fresh numbers: real mode only shows real tokens.
+  for (const a of store.list())
+    store.update(a.id, { status: "idle", current_task: null, pending_approval: null, tokens_in: 0, tokens_out: 0, cost_usd: 0, last_action: null });
+  store.on("task", (id: string, prompt: string) => void runAgent(id, prompt));
+  if (process.env.AUTOSTART !== "0")
+    for (const [id, task] of Object.entries(DEMO_TASKS)) if (store.agents.has(id)) void runAgent(id, task);
+}
