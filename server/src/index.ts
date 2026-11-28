@@ -4,8 +4,8 @@ import cors from "cors";
 import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { store } from "./store.js";
-import { startMock } from "./mock.js";
-import { startAgents, MODEL, lastServedModel } from "./agents.js";
+import { startMock, resetMock } from "./mock.js";
+import { startAgents, resetAgents, MODEL, lastServedModel } from "./agents.js";
 import type { LiveMessage } from "./types.js";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -83,6 +83,13 @@ app.post("/tasks", (req, res) => {
     if (!a) return res.status(409).json({ error: "No idle agent right now" });
   }
   res.json(store.assignTask(a.id, prompt));
+});
+
+// Demo helper: stop all agents, restore their projects, zero the counters, start the demo tasks again.
+app.post("/demo/reset", (_req, res) => {
+  if (MOCK) resetMock();
+  else resetAgents();
+  res.json(store.list());
 });
 
 const server = createServer(app);

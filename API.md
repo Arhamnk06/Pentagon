@@ -40,6 +40,7 @@ interface PendingApproval {
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
+| GET | `/` | | `{ ok, mock, model, last_served_model }`: health check; `last_served_model` is what the Claude API actually answered with |
 | GET | `/agents` | | `Agent[]` |
 | GET | `/agents/:id` | | `Agent` |
 | GET | `/summary` | | `{ agents: number, working: number, waiting: number, tokens_in: number, tokens_out: number, cost_usd: number }` |
@@ -49,6 +50,7 @@ interface PendingApproval {
 | POST | `/agents/:id/pause` | | `Agent` |
 | POST | `/agents/:id/resume` | | `Agent` |
 | POST | `/tasks` | `{ agent_id?: string, prompt: string }` | `Agent` (no `agent_id` = first idle agent) |
+| POST | `/demo/reset` | | `Agent[]`: stops every agent, restores their projects, zeroes tokens/cost, restarts the demo tasks. Use before each rehearsal. |
 
 Shortcut for voice: `POST /approvals/next/approve` and `POST /approvals/next/deny` (same body) act on the oldest pending approval, so "approve" works without naming an agent.
 

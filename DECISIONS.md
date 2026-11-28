@@ -141,3 +141,13 @@ Format:
 - **Picked:** `bun server.ts --http` serves the same tools over Streamable HTTP at `localhost:8790/mcp`; stdio stays the default.
 - **Why:** the VoiceOS build at the event has no "Install from folder"; its Create screen takes an MCP server URL. Same code, two transports.
 - **Considered:** rebuilding the tools in Integration Studio by prompt. Would lose our cards and API logic.
+
+## Demo reset endpoint (Nafay, 12:15 PM)
+- **Picked:** `POST /demo/reset` cancels every agent loop (an epoch counter makes old loops exit), restores each sandbox from the seed project, zeroes tokens/cost and restarts the demo tasks.
+- **Why:** every rehearsal and the live demo start from the identical state, without restarting the server or the Codespace link.
+- **Considered:** restarting the server: slower, and Codespaces can flip the port back to private.
+
+## Denials with a note steer the agent's next step (Nafay, 12:15 PM)
+- **Picked:** a denied tool returns "The human DENIED X. Their instruction: '…'. Your very next step must follow that instruction", and the system prompt says the same.
+- **Why:** "deny, only run the signup tests" is the most impressive voice moment; the agent has to visibly change course on stage, not just retry.
+- **Considered:** a plain "denied" result: agents tend to retry or give up.

@@ -22,6 +22,8 @@ class Store extends EventEmitter {
   private waiters = new Map<string, (d: Decision) => void>();
   private resumeWaiters = new Map<string, () => void>();
   private approvalSeq = 100; // fixture uses low ids
+  /** Bumped by reset; running loops compare against it and quit when it changes. */
+  epoch = 0;
 
   load() {
     const list: Agent[] = JSON.parse(readFileSync(fixturePath, "utf8"));
@@ -87,6 +89,15 @@ class Store extends EventEmitter {
     this.waiters.get(id)?.(d);
     this.waiters.delete(id);
     return true;
+  }
+
+  /** Stop every loop: bump the epoch and release anything awaiting an approval or a resume. */
+  cancelAll() {
+    this.epoch++;
+    for (const [, w] of this.waiters) w({ decision: "deny", note: "reset" });
+    for (const [, r] of this.resumeWaiters) r();
+    this.waiters.clear();
+    this.resumeWaiters.clear();
   }
 
   oldestPending(): Agent | undefined {

@@ -29,6 +29,12 @@ VoiceOS (Mac notch)
 `/server` is the single source of truth. `/mcp` and `/web` never talk to each other, only to `/server`.
 **The contract between them is [API.md](./API.md).** Read it before writing any code that calls the server. Why we chose each piece is in [DECISIONS.md](./DECISIONS.md).
 
+## Status (updated 12:15 PM)
+
+- **Server is live with real Claude agents (Haiku 5.5):** `https://bookish-space-fiesta-r4gj94wwpwrr35vwq-8787.app.github.dev`, websocket at `wss://…same host…/live`. Runs in Nafay's Codespace; if it stops answering, ask Nafay. Locally, `cd server && npm run dev` gives you a mock server on 8787 without a key.
+- Three agents (Atlas, Nova, Pixel) start on demo tasks and soon all wait for approval. `POST /demo/reset` starts them over.
+- Next: `/web` and `/mcp` switch from fixtures to the live URL.
+
 ## Roles and folders
 
 | Who | Owns | What |

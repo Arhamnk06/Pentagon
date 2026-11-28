@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { exec } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { store } from "./store.js";
@@ -108,6 +108,13 @@ function runCommand(cwd: string, command: string): Promise<string> {
   });
 }
 
+const denied = (what: string, note?: string) =>
+  note
+    ? `The human DENIED ${what}. Their instruction: "${note}". Your very next step must follow that instruction. Do not retry what was denied.`
+    : `The human DENIED ${what}. Do not retry it. Choose a safer alternative, or stop and explain in one sentence.`;
+
+class Cancelled extends Error {}
+
 const short = (s: string, n = 70) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
 async function runTool(id: string, root: string, block: Anthropic.Beta.BetaToolUseBlock): Promise<string> {
@@ -124,7 +131,7 @@ async function runTool(id: string, root: string, block: Anthropic.Beta.BetaToolU
     case "write_file": {
       const full = safePath(root, input.path);
       const d = await store.requestApproval(id, `Write file: ${input.path}`, input.reason ?? "");
-      if (d.decision === "deny") return `The human DENIED writing ${input.path}.${d.note ? ` Their instruction: ${d.note}.` : ""} Do not retry the same thing.`;
+      if (d.decision === "deny") return denied(`writing ${input.path}`, d.note);
       mkdirSync(path.dirname(full), { recursive: true });
       writeFileSync(full, input.content);
       store.log(id, `Wrote ${input.path}`);
@@ -134,7 +141,7 @@ async function runTool(id: string, root: string, block: Anthropic.Beta.BetaToolU
       const cmd = (input.command ?? "").trim();
       if (!ALLOWED_COMMANDS.test(cmd)) return `Command not allowed in this sandbox: ${cmd}. Allowed: npm test, npm run <script>, node, git status/diff/log, ls/dir, cat/type, echo.`;
       const d = await store.requestApproval(id, `Run command: ${cmd}`, input.reason ?? "");
-      if (d.decision === "deny") return `The human DENIED running \`${cmd}\`.${d.note ? ` Their instruction: ${d.note}.` : ""} Do not retry the same command.`;
+      if (d.decision === "deny") return denied(`running \`${cmd}\``, d.note);
       const out = await runCommand(root, cmd);
       store.log(id, `Ran ${short(cmd, 40)}: ${out.split("\n")[0]}`);
       return `${d.note ? `Note from the human: ${d.note}\n` : ""}${out}`;
@@ -144,22 +151,27 @@ async function runTool(id: string, root: string, block: Anthropic.Beta.BetaToolU
   }
 }
 
-const running = new Set<string>();
+const running = new Map<string, number>(); // agent id -> epoch it started in
 
 export async function runAgent(id: string, task: string) {
-  if (running.has(id)) return;
-  running.add(id);
+  if (running.get(id) === store.epoch) return;
+  const epoch = store.epoch;
+  running.set(id, epoch);
+  const alive = () => {
+    if (store.epoch !== epoch) throw new Cancelled();
+  };
   const agent = store.agents.get(id)!;
   const root = sandbox(id);
   const system = `You are ${agent.name}, a ${agent.role} on a small software team, working in a sandboxed Node.js project. A human supervises you by voice.
 Work in a few focused steps. Read before you change things. Writing files and running commands need the human's approval: give a short, plain-English reason, since it is read aloud.
-If the human denies something, follow their instruction instead. When done, reply with one short sentence summarizing what you did.`;
+If the human denies something and gives an instruction, your very next step must follow that instruction. When done, reply with one short sentence summarizing what you did.`;
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: task }];
 
   store.update(id, { status: "working", current_task: task, pending_approval: null });
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
       await store.untilResumed(id);
+      alive();
       client ??= new Anthropic();
       const res = await client.beta.messages.create({
         model: MODEL,
@@ -171,6 +183,7 @@ If the human denies something, follow their instruction instead. When done, repl
         // Server-side refusal fallback exists for Opus/Sonnet/Fable, not Haiku.
         ...(MODEL.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
       });
+      alive();
       lastServedModel = res.model;
       store.addUsage(id, res.usage.input_tokens, res.usage.output_tokens);
       messages.push({ role: "assistant", content: res.content });
@@ -191,30 +204,48 @@ If the human denies something, follow their instruction instead. When done, repl
         let is_error = false;
         try {
           content = await runTool(id, root, block);
+          alive();
         } catch (e) {
+          if (e instanceof Cancelled) throw e;
           content = `Error: ${(e as Error).message}`;
           is_error = true;
         }
         await store.untilResumed(id);
+        alive();
         results.push({ type: "tool_result", tool_use_id: block.id, content, is_error });
       }
       messages.push({ role: "user", content: results });
       store.update(id, { status: "working" });
     }
   } catch (e) {
+    if (e instanceof Cancelled) return; // reset: the new run owns this agent now
     console.error(`[${id}]`, e);
     store.log(id, `Error: ${short((e as Error).message, 100)}`);
   } finally {
-    running.delete(id);
-    store.update(id, { status: "idle", current_task: null, pending_approval: null });
+    if (store.epoch === epoch) {
+      running.delete(id);
+      store.update(id, { status: "idle", current_task: null, pending_approval: null });
+    }
   }
 }
 
-export function startAgents() {
+function startDemo() {
   // Fresh numbers: real mode only shows real tokens.
   for (const a of store.list())
     store.update(a.id, { status: "idle", current_task: null, pending_approval: null, tokens_in: 0, tokens_out: 0, cost_usd: 0, last_action: null });
-  store.on("task", (id: string, prompt: string) => void runAgent(id, prompt));
   if (process.env.AUTOSTART !== "0")
     for (const [id, task] of Object.entries(DEMO_TASKS)) if (store.agents.has(id)) void runAgent(id, task);
+}
+
+export function startAgents() {
+  store.on("task", (id: string, prompt: string) => void runAgent(id, prompt));
+  startDemo();
+}
+
+/** Stop everything, wipe the sandboxes back to the seed project, zero the counters, start the demo tasks again. */
+export function resetAgents() {
+  store.cancelAll();
+  running.clear();
+  rmSync(WORKSPACES, { recursive: true, force: true });
+  startDemo();
 }
