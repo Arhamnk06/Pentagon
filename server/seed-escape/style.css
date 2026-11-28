@@ -98,3 +98,16 @@ body.escaped .game { border-color: var(--ok); box-shadow: 0 0 0 1px var(--ok), 0
 body.escaped #message { font-size: 2rem; color: var(--ok); animation: pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1); }
 @keyframes pop { from { transform: scale(0.6); opacity: 0; } }
 @media (max-width: 480px) { .game { padding: 22px; } .lock-icon { font-size: 2rem; } }
+
+/* Extras: title glow, clue chips, wrong-code shake, and any button the agents add later (e.g. a hint button). */
+.game-header h1 { background: linear-gradient(90deg, #fff 0%, var(--accent) 120%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.clues li { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
+.clues li::marker { color: var(--accent); font-weight: 800; }
+#message.error { animation: shake 0.35s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.game button:not(#code-submit) {
+  margin-top: 12px; width: 100%; height: 42px; border-radius: 12px; cursor: pointer;
+  background: transparent; color: var(--accent); border: 1px dashed rgba(245, 185, 66, 0.5); font: inherit; font-weight: 700;
+}
+.game button:not(#code-submit):hover { background: rgba(245, 185, 66, 0.08); }
+.hint, #hint { margin-top: 10px; text-align: center; color: var(--accent); font-size: 0.9rem; }
