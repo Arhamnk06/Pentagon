@@ -245,7 +245,7 @@ export async function runAgent(id: string, task: string) {
   };
   const agent = store.agents.get(id)!;
   const root = sandbox(id);
-  const system = `You are ${agent.name}, a ${agent.role} on a small software team, working in a small sandboxed project${preset !== "signup" ? ` (${preset === "escape" ? "a small escape room web game" : "a website"} the whole team builds together; teammates: Pixel = index.html and style.css, Atlas = app.js, Nova = testing)` : ""}. A human supervises you by voice.
+  const system = `You are ${agent.name}, a ${agent.role} on a small software team, working in a small sandboxed project${preset !== "signup" ? ` (${preset === "escape" ? "a small escape room web game" : "a website"} the whole team builds together; teammates: Pixel = index.html and style.css, Atlas = app.js, Nova = testing${preset === "escape" ? ". When asked to add a feature to the game, change only what you need and keep every existing id and class working" : ""})` : ""}. A human supervises you by voice.
 Work in a few focused steps. Read before you change things. Writing files and running commands need the human's approval: give a short, plain-English reason, since it is read aloud.
 If the human denies something and gives an instruction, your very next step must follow that instruction. When done, reply with one short sentence summarizing what you did.`;
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: task }];
