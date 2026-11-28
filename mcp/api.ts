@@ -222,6 +222,11 @@ export async function setPaused(agent: string, paused: boolean): Promise<Agent> 
   return a;
 }
 
+export async function getHealth(): Promise<{ preset?: string; site_theme?: string | null }> {
+  if (MODE === "real") return http("GET", "/");
+  return { preset: "signup", site_theme: null };
+}
+
 export async function resetDemo(opts: { preset?: "signup" | "site" | "escape"; theme?: string } = {}): Promise<Agent[]> {
   const body: Record<string, string> = {};
   if (opts.preset) body.preset = opts.preset;

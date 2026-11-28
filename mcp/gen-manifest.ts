@@ -133,7 +133,7 @@ const manifest = {
         type: "object",
         properties: {
           preset: { type: "string", enum: ["signup", "site", "escape"], description: "'escape' = agents build a playable escape room; 'site' = a website; 'signup' = coding demo. Empty = keep current" },
-          theme: { type: "string", description: "What to build it for, e.g. 'a bakery called Crumbs' or 'a pirate ship escape room'" },
+          theme: { type: "string", description: "Only a short name or setting, e.g. 'a bakery called Crumbs' or 'a pirate ship escape room'. Never instructions. Usually leave empty for an escape room" },
         },
       },
       confirmation: card("Reset the Pentagon demo?", [

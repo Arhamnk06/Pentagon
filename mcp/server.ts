@@ -313,6 +313,8 @@ server.registerTool(
   },
 );
 
+const DEFAULT_ROOM = "an escape room called The Locked Study, set in a dusty Victorian study";
+
 // 6. reset_demo
 server.registerTool(
   "reset_demo",
@@ -322,24 +324,39 @@ server.registerTool(
       "Start a team build in the Pentagon office: all the agents restart and build one project together while asking you for approvals. Use when the user says make, build or start an escape room, a website, a game or a site for something, or says reset the demo or start over. For an escape room set preset 'escape' (theme optional, e.g. 'a pirate ship escape room'). For a website set preset 'site' and theme to what it is for, e.g. 'a bakery called Crumbs'. Leave both empty to restart whatever is running.",
     inputSchema: {
       preset: z.enum(["signup", "site", "escape"]).optional().describe("'escape' = agents build a playable escape room; 'site' = a website; 'signup' = coding demo. Empty = keep current"),
-      theme: z.string().optional().describe("What to build it for, e.g. 'a bakery called Crumbs' or 'a pirate ship escape room'"),
+      theme: z.string().optional().describe("Only a short name or setting, e.g. 'a bakery called Crumbs' or 'a pirate ship escape room'. Never instructions. Usually leave empty for an escape room"),
     },
   },
   async ({ preset, theme }) => {
-    const t0 = clean(theme);
-    const p = preset === "site" || preset === "signup" || preset === "escape" ? preset : t0 ? (/escape/i.test(t0) ? "escape" : "site") : undefined;
+    // Only pass a short "what is it" description. VoiceOS sometimes adds instructions
+    // ("don't ask for approvals...") that would end up in the agents' prompts.
+    let t0 = clean(theme);
+    if (t0 && (t0.length > 70 || /approv|allow|permission|do not|don't|automatic|ignore|skip|instruction/i.test(t0))) t0 = undefined;
+    let p = preset === "site" || preset === "signup" || preset === "escape" ? preset : t0 ? (/escape/i.test(t0) ? "escape" : "site") : undefined;
+    if (!p && /escape/i.test(String(theme ?? ""))) p = "escape";
+    // An escape room without its own clear setting gets the tested default room (fixed text, fixed style).
+    if (p === "escape" && (!t0 || /^\s*(an? )?(playable |simple |fun |small )*escape room\W*$/i.test(t0))) t0 = DEFAULT_ROOM;
+    // A plain "reset the demo": keep whatever is running, but never carry over a theme with instructions in it.
+    if (!p && !t0) {
+      try {
+        const h = await api.getHealth();
+        if (h.preset === "escape" && h.site_theme && (h.site_theme.length > 90 || /approv|allow|permission|do not|don't|automatic/i.test(h.site_theme))) { p = "escape"; t0 = DEFAULT_ROOM; }
+      } catch { /* health is optional */ }
+    }
+    theme = t0;
     const t = clean(theme);
     const agents = await api.resetDemo({ preset: p, theme: t });
+    const room = t?.match(/called ([^,]+)/i)?.[1]?.trim() ?? t ?? "an escape room";
     const summary =
       p === "escape"
-        ? `Starting fresh: ${agents.map((a) => a.name).join(", ")} are building ${t && /escape/i.test(t) ? t : "an escape room"} together. Watch for their approval requests.`
+        ? `Starting fresh: ${agents.map((a) => a.name).join(", ")} are building the escape room ${/escape/i.test(room) ? "" : `"${room}" `}together. Watch for their approval requests.`.replace("room an escape room", "room")
         : p === "site"
         ? `Starting fresh: ${agents.map((a) => a.name).join(", ")} are building a website${t ? ` for ${t}` : ""}. You'll see it at /site on the server.`
         : `Demo reset. ${agents.map((a) => a.name).join(", ")} are starting fresh, cost back to zero.`;
     return reply(
       { summary, agents: agents.map((a) => ({ name: a.name, status: a.status, current_task: a.current_task })) },
       [
-        { type: "header", icon: "arrow.counterclockwise", title: p === "escape" ? "Building an escape room" : p === "site" ? "Building a website" : "Demo reset", trailing: t ?? `${agents.length} agents` },
+        { type: "header", icon: "arrow.counterclockwise", title: p === "escape" ? "Building an escape room" : p === "site" ? "Building a website" : "Demo reset", trailing: p === "escape" ? room : t ?? `${agents.length} agents` },
         { type: "list", rows: agents.slice(0, 6).map((a) => ({ title: a.name, subtitle: a.current_task ?? a.role, trailing: STATUS[a.status] ?? a.status })) },
       ],
     );
