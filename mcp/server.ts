@@ -319,16 +319,24 @@ server.registerTool(
   {
     title: "Reset the demo",
     description:
-      "Reset the Pentagon office demo: stops every agent, restores their projects, zeroes tokens and cost, clears rules, budgets and queued tasks, and restarts the demo tasks. Use only when the user says reset the demo or start over.",
-    inputSchema: {},
+      "Reset the Pentagon office demo and start the agents fresh (zeroes cost, clears rules, budgets and queues). Use when the user says reset the demo or start over, or asks the agents to build a website: then set preset 'site' and theme to what the site is for, e.g. 'a bakery called Crumbs'. Preset 'signup' is the coding demo. Leave both empty to restart whatever demo is running.",
+    inputSchema: {
+      preset: z.enum(["signup", "site"]).optional().describe("'site' = all agents build one website together; 'signup' = coding demo. Empty = keep current"),
+      theme: z.string().optional().describe("With preset site: what the website is for, e.g. 'a bakery called Crumbs'"),
+    },
   },
-  async () => {
-    const agents = await api.resetDemo();
-    const summary = `Demo reset. ${agents.map((a) => a.name).join(", ")} are starting fresh, cost back to zero.`;
+  async ({ preset, theme }) => {
+    const p = preset === "site" || preset === "signup" ? preset : clean(theme) ? "site" : undefined;
+    const t = clean(theme);
+    const agents = await api.resetDemo({ preset: p, theme: t });
+    const summary =
+      p === "site"
+        ? `Starting fresh: ${agents.map((a) => a.name).join(", ")} are building a website${t ? ` for ${t}` : ""}. You'll see it at /site on the server.`
+        : `Demo reset. ${agents.map((a) => a.name).join(", ")} are starting fresh, cost back to zero.`;
     return reply(
       { summary, agents: agents.map((a) => ({ name: a.name, status: a.status, current_task: a.current_task })) },
       [
-        { type: "header", icon: "arrow.counterclockwise", title: "Demo reset", trailing: `${agents.length} agents` },
+        { type: "header", icon: "arrow.counterclockwise", title: p === "site" ? "Building a website" : "Demo reset", trailing: t ?? `${agents.length} agents` },
         { type: "list", rows: agents.slice(0, 6).map((a) => ({ title: a.name, subtitle: a.current_task ?? a.role, trailing: STATUS[a.status] ?? a.status })) },
       ],
     );

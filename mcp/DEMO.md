@@ -4,7 +4,8 @@ Steps 5 and 6 are extras. Drop them if time is short.
 
 ## Before going up
 - Say **"Pentagon, reset the demo."**
-- Web office open on screen. VoiceOS not in full screen.
+- Web office open on screen: https://pentagon-office.vercel.app. VoiceOS not in full screen.
+- Website version of the demo: say **"Pentagon, reset the demo and build a website for a bakery called Crumbs."** The agents build it together; show it live at https://pentagon-production.up.railway.app/site/
 
 ## The demo
 
@@ -43,5 +44,5 @@ Say: **"Give Pixel one more cent."** → it carries on.
 ## Setup details (only if starting from scratch)
 1. VoiceOS free month claimed (code **WESTERN**).
 2. `mcp/config.json` has `"server_url": "https://pentagon-production.up.railway.app"` (Nafay's Railway server).
-3. Run and leave open: `cd ~/"Loose Code"/Pentagon/mcp && ~/.bun/bin/bun server.ts --http`
+3. Run and leave open: `cd ~/"Loose Code"/Pentagon/mcp && ~/.bun/bin/bun server.ts --http` (the web office is on Vercel, no second tab needed)
 4. VoiceOS → Apps → Custom shows **Pentagon** (`http://localhost:8790/mcp`), 7 actions.

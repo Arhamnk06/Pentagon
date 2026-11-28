@@ -205,3 +205,8 @@ Format:
 - **Picked:** light, airy theme with an original SVG robot per agent (gold Atlas, blue Nova, red Pixel) that reacts to state: bobs when working, raises a hand when it needs approval, closes its eyes when paused. Desks float on an angled floor joined by a teal glow line. `?theme=dark` keeps the old dashboard.
 - **Why:** Design is 15 points and the agents read as characters, which makes "they ask, you answer" land on stage. A light screen also projects better in a lit room.
 - **Considered:** 3D rendered robots (no time, heavy assets) and keeping the dark dashboard (solid but generic).
+
+## "Build a website for X" by voice (Arham, 1:30 PM)
+- **Picked:** `reset_demo` takes `preset` and `theme`, so "Pentagon, build a website for a bakery called Crumbs" restarts the agents on the site preset with that theme.
+- **Why:** one spoken sentence kicks off three agents building a real site the judges can open at `/site/`. Strong visual for the video.
+- **Considered:** a separate `build_website` tool. Same route underneath, and one tool keeps VoiceOS's choice simpler.
