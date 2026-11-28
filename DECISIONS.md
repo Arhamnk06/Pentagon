@@ -210,3 +210,8 @@ Format:
 - **Picked:** `reset_demo` takes `preset` and `theme`, so "Pentagon, build a website for a bakery called Crumbs" restarts the agents on the site preset with that theme.
 - **Why:** one spoken sentence kicks off three agents building a real site the judges can open at `/site/`. Strong visual for the video.
 - **Considered:** a separate `build_website` tool. Same route underneath, and one tool keeps VoiceOS's choice simpler.
+
+## 3D colony view with three.js (Afeef, 1:40 PM)
+- **Picked:** the office as a toy colony in three.js: a hex tile per agent with a mech robot, copper domes, pods and walking bots on a desert, tile outline glowing by state (red = waiting, yellow-green = working). Compact approval cards float above each agent, re-projected every frame; `?view=classic` keeps the 2D desks.
+- **Why:** Design (15) and Innovation (20): the agents read as a living world, and a red-glowing tile is impossible to miss on stage. three.js is one dependency, no asset files, everything is built from primitives.
+- **Considered:** CSS-only isometric (looked flat), a game engine or GLB models (too heavy and slow to make in 2 hours).
