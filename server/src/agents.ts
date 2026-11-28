@@ -18,12 +18,27 @@ const SERVER_DIR = fileURLToPath(new URL("..", import.meta.url));
 const SEED = path.join(SERVER_DIR, "seed");
 const WORKSPACES = path.join(SERVER_DIR, "workspace");
 
-// What each agent works on when the server starts.
-export const DEMO_TASKS: Record<string, string> = {
-  atlas: "Add input validation to signup() in src/signup.js: reject invalid email formats with an 'Invalid email' error and passwords shorter than 8 characters with a 'Password too short' error.",
-  nova: "Run the test suite with `npm test`, then report which tests fail and why. Don't change source files, just report.",
-  pixel: "Rewrite README.md so it is a friendly two-paragraph intro to the signup service for new developers.",
+// What each agent works on, in order. The first task starts when the server starts (or on reset);
+// each next one starts a few seconds after the previous finishes, so the office never goes quiet.
+export const DEMO_TASKS: Record<string, string[]> = {
+  atlas: [
+    "Add input validation to signup() in src/signup.js: reject invalid email formats with an 'Invalid email' error and passwords shorter than 8 characters with a 'Password too short' error.",
+    "Make the duplicate-email check in src/signup.js ignore letter case, so Ana@Example.com and ana@example.com count as the same user.",
+    "Add a health() function to src/signup.js that returns { ok: true, users: <number of users> }.",
+  ],
+  nova: [
+    "Run the test suite with `npm test`, then report which tests fail and why. Don't change source files, just report.",
+    "Add a test to test/signup.test.js checking that emails differing only in letter case count as duplicates, then run `npm test` and report.",
+    "Run `npm test` one more time and give a one-sentence quality report on the signup service.",
+  ],
+  pixel: [
+    "Rewrite README.md so it is a friendly two-paragraph intro to the signup service for new developers.",
+    "Write CHANGELOG.md with a short entry describing today's signup validation changes.",
+    "Write docs/signup.md: a five-line guide to calling signup(), including the errors it can throw.",
+  ],
 };
+const NEXT_TASK_DELAY_MS = Number(process.env.NEXT_TASK_DELAY_MS ?? 4000);
+const queues = new Map<string, string[]>(); // remaining demo tasks per agent
 
 let client: Anthropic | undefined; // created lazily, after server/.env is loaded
 
@@ -225,6 +240,12 @@ If the human denies something and gives an instruction, your very next step must
     if (store.epoch === epoch) {
       running.delete(id);
       store.update(id, { status: "idle", current_task: null, pending_approval: null });
+      const next = queues.get(id)?.shift();
+      if (next)
+        setTimeout(() => {
+          const a = store.agents.get(id);
+          if (store.epoch === epoch && a?.status === "idle") store.assignTask(id, next);
+        }, NEXT_TASK_DELAY_MS);
     }
   }
 }
@@ -233,8 +254,13 @@ function startDemo() {
   // Fresh numbers: real mode only shows real tokens.
   for (const a of store.list())
     store.update(a.id, { status: "idle", current_task: null, pending_approval: null, tokens_in: 0, tokens_out: 0, cost_usd: 0, last_action: null });
+  queues.clear();
   if (process.env.AUTOSTART !== "0")
-    for (const [id, task] of Object.entries(DEMO_TASKS)) if (store.agents.has(id)) void runAgent(id, task);
+    for (const [id, [first, ...rest]] of Object.entries(DEMO_TASKS))
+      if (store.agents.has(id)) {
+        queues.set(id, rest);
+        void runAgent(id, first);
+      }
 }
 
 export function startAgents() {

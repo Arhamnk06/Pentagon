@@ -165,3 +165,8 @@ Format:
 - **Picked:** generated a static mockup of the office in Lovable, then ported its best ideas (three desks in one row, bigger type, solid red alert strip and pill, Space Grotesk, teal accent) into our plain CSS.
 - **Why:** fast second opinion on the look (Design is 15 points) without replacing working, tested code that's already wired to the live server.
 - **Considered:** moving `/web` to the Lovable project. Its own repo, Tailwind and TanStack stack, and no live data; porting back would cost more than it saves.
+
+## Task queue per agent (Nafay, 12:30 PM)
+- **Picked:** each agent has 3 demo tasks; the next starts 4 s after the previous finishes. Reset restarts the queues.
+- **Why:** after one task the office went idle within a minute. A queue keeps desks moving and approvals coming for the whole 3-minute demo.
+- **Considered:** random canned tasks (less coherent story), or assigning tasks by voice live (riskier on stage).

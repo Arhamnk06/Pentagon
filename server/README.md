@@ -11,7 +11,7 @@ npm run dev          # http://localhost:8787, ws://localhost:8787/live
 ```
 
 **Two modes, picked automatically:**
-- **Real agents** when `server/.env` has `ANTHROPIC_API_KEY=sk-ant-...`. Atlas, Nova and Pixel start real Claude loops on their demo tasks (see `DEMO_TASKS` in `src/agents.ts`). Each works in its own copy of `seed/` under `workspace/<id>` (gitignored). Writing a file or running a command waits for approve/deny. Delete `workspace/` to reset the demo.
+- **Real agents** when `server/.env` has `ANTHROPIC_API_KEY=sk-ant-...`. Atlas, Nova and Pixel start real Claude loops on their demo tasks (3 tasks each, see `DEMO_TASKS` in `src/agents.ts`). Each works in its own copy of `seed/` under `workspace/<id>` (gitignored). Writing a file or running a command waits for approve/deny. Delete `workspace/` to reset the demo.
 - **Mock mode** when there's no key (or `MOCK=1`): agents load from `../fixtures/agents.json` and a simulator fakes work and approvals, so `/web` and `/mcp` can build without spending tokens.
 
 Windows (PowerShell): same commands; use `curl.exe` instead of `curl`, or just open the URLs in a browser.
