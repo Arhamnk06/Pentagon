@@ -93,6 +93,10 @@ async function http<T>(method: string, path: string, body?: unknown): Promise<T>
     /* not json */
   }
   if (!res.ok) throw new Error(data?.error || `Server returned ${res.status} for ${method} ${path}`);
+  if (data === null)
+    throw new Error(
+      `The Pentagon server sent back something that isn't data for ${path}. Nafay's Codespace may be asleep, restarting, or its port 8787 set to private.`,
+    );
   return data as T;
 }
 
@@ -148,8 +152,20 @@ export async function getAgent(id: string): Promise<Agent> {
   return find(id);
 }
 
+function summarize(a: Agent[]): Summary {
+  return {
+    agents: a.length,
+    working: a.filter((x) => x.status === "working").length,
+    waiting: a.filter((x) => x.status === "waiting").length,
+    tokens_in: a.reduce((s, x) => s + x.tokens_in, 0),
+    tokens_out: a.reduce((s, x) => s + x.tokens_out, 0),
+    cost_usd: a.reduce((s, x) => s + x.cost_usd, 0),
+  };
+}
+
 export async function getSummary(): Promise<Summary> {
-  if (MODE === "real") return http("GET", "/summary");
+  // Worked out from the agent list, so it always matches it and needs one less route.
+  if (MODE === "real") return summarize(await http<Agent[]>("GET", "/agents"));
   const a = mock();
   return {
     agents: a.length,
