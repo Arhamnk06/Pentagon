@@ -1,0 +1,131 @@
+import { useEffect, useState, type CSSProperties } from "react";
+import { agentHue, fmtAgo, fmtCost, fmtTokens, useAnimatedNumber } from "../format";
+import type { OfficeActions } from "../useOffice";
+import type { Agent, AgentStatus } from "../types";
+
+const STATUS_LABEL: Record<AgentStatus, string> = {
+  working: "Working",
+  idle: "Idle",
+  waiting: "Needs approval",
+  paused: "Paused",
+};
+
+interface Props {
+  agent: Agent;
+  now: number;
+  actions: OfficeActions;
+}
+
+export function Desk({ agent, now, actions }: Props) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const pending = agent.pending_approval;
+  const paused = agent.status === "paused";
+
+  // Fresh request, fresh note box.
+  useEffect(() => {
+    setNote("");
+    setError(null);
+  }, [pending?.id]);
+
+  const tokensIn = useAnimatedNumber(agent.tokens_in);
+  const tokensOut = useAnimatedNumber(agent.tokens_out);
+  const cost = useAnimatedNumber(agent.cost_usd);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <article className={`desk desk--${agent.status}`} style={{ "--hue": agentHue(agent.id) } as CSSProperties}>
+      {pending && <div className="desk__flag">Waiting on you</div>}
+
+      <header className="desk__head">
+        <div className="avatar" aria-hidden>
+          {agent.name.charAt(0)}
+          <span className="avatar__light" />
+        </div>
+        <div className="desk__who">
+          <h2>{agent.name}</h2>
+          <p>{agent.role}</p>
+        </div>
+        <span className="pill">
+          {STATUS_LABEL[agent.status]}
+          {agent.status === "working" && <span className="typing" aria-hidden><i /><i /><i /></span>}
+        </span>
+      </header>
+
+      <section className="desk__block">
+        <label>Task</label>
+        <p className={agent.current_task ? "desk__task" : "desk__task desk__task--none"}>
+          {agent.current_task ?? "No task. Free for work."}
+        </p>
+      </section>
+
+      {pending ? (
+        <section className="approval">
+          <div className="approval__top">
+            <label>Wants to</label>
+            <span className="approval__age">waiting {fmtAgo(pending.created_at, now)}</span>
+          </div>
+          <p className="approval__action mono">{pending.action}</p>
+          <p className="approval__reason">{pending.reason}</p>
+          <input
+            className="approval__note"
+            placeholder="Note for the agent (optional)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            disabled={busy}
+          />
+          <div className="approval__buttons">
+            <button className="btn btn--approve" disabled={busy} onClick={() => run(() => actions.approve(agent.id, note))}>
+              Approve
+            </button>
+            <button className="btn btn--deny" disabled={busy} onClick={() => run(() => actions.deny(agent.id, note))}>
+              Deny
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="desk__block">
+          <label>Last action</label>
+          <p className="desk__last mono">{agent.last_action ?? "Nothing yet"}</p>
+        </section>
+      )}
+
+      {error && <p className="desk__error">{error}</p>}
+
+      <footer className="desk__foot">
+        <div className="stat">
+          <label>In</label>
+          <span className="mono">{fmtTokens(tokensIn)}</span>
+        </div>
+        <div className="stat">
+          <label>Out</label>
+          <span className="mono">{fmtTokens(tokensOut)}</span>
+        </div>
+        <div className="stat stat--cost">
+          <label>Cost</label>
+          <span className="mono">{fmtCost(cost)}</span>
+        </div>
+        <button
+          className="btn btn--ghost"
+          disabled={busy}
+          onClick={() => run(() => (paused ? actions.resume(agent.id) : actions.pause(agent.id)))}
+        >
+          {paused ? "Resume" : "Pause"}
+        </button>
+      </footer>
+    </article>
+  );
+}

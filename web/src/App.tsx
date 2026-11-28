@@ -1,0 +1,56 @@
+import { Desk } from "./components/Desk";
+import { Feed } from "./components/Feed";
+import { Toasts } from "./components/Toasts";
+import { TopBar } from "./components/TopBar";
+import { SERVER_URL } from "./api";
+import { joinNames, useNow } from "./format";
+import { useOffice } from "./useOffice";
+
+export default function App() {
+  const { agents, feed, toasts, connection, sound, setSound, dismissToast, actions } = useOffice();
+  const now = useNow();
+  const waiting = agents.filter((a) => a.pending_approval);
+
+  return (
+    <div className="app">
+      <TopBar agents={agents} connection={connection} sound={sound} onSound={setSound} />
+
+      <div className={waiting.length ? "alert alert--on" : "alert"} role="status">
+        {waiting.length > 0 && (
+          <>
+            <span className="alert__dot" />
+            <b>{joinNames(waiting.map((a) => a.name))}</b>
+            {waiting.length === 1 ? " is" : " are"} waiting on you. Say “approve” or “deny, do this instead”.
+          </>
+        )}
+      </div>
+
+      <main className="floor">
+        {agents.length === 0 ? (
+          <div className="empty">
+            {connection === "offline" ? (
+              <>
+                <h2>Can't reach the server</h2>
+                <p>
+                  Looking for it at <code>{SERVER_URL}</code>. Start it with <code>cd server &amp;&amp; npm run dev</code>, this page
+                  reconnects on its own.
+                </p>
+              </>
+            ) : (
+              <h2>Opening the office…</h2>
+            )}
+          </div>
+        ) : (
+          <section className="desks">
+            {agents.map((a) => (
+              <Desk key={a.id} agent={a} now={now} actions={actions} />
+            ))}
+          </section>
+        )}
+        <Feed items={feed} />
+      </main>
+
+      <Toasts toasts={toasts} onDismiss={dismissToast} />
+    </div>
+  );
+}
