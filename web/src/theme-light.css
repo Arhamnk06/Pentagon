@@ -210,7 +210,7 @@ html[data-theme="light"] .empty h2 { font-weight: 300; font-size: 30px; letter-s
 .scene__head h2 { margin: 0; font-size: 36px; font-weight: 300; letter-spacing: -0.035em; color: #0f172a; }
 .scene__head h2 b { font-weight: 700; }
 .scene__cards { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.scene__card { position: absolute; left: 0; top: 0; width: 290px; padding-bottom: 18px; pointer-events: auto; will-change: transform; }
+.scene__card { position: absolute; left: 0; top: 0; width: 236px; padding-bottom: 18px; pointer-events: auto; will-change: transform; }
 .scene__card::after {
   content: "";
   position: absolute;
@@ -289,3 +289,23 @@ html[data-view="3d"] .feed__text { color: #cbd5e1; }
 html[data-view="3d"] .feed__text b { color: color-mix(in srgb, var(--ink) 60%, #fff); }
 html[data-view="3d"] .feed__item--approval { background: rgb(239 68 68 / 0.14); border-color: rgb(239 68 68 / 0.4); }
 html[data-view="3d"] .feed__item--approval .feed__text { color: #fecaca; }
+
+/* Floating cards are compact tooltips, like a strategy game's unit card.
+   Full details (note, always-allow, tokens, pause) live in ?view=classic and on voice. */
+.desk--floating .desk__next,
+.desk--floating .approval__reason,
+.desk--floating .approval__note,
+.desk--floating .approval__always,
+.desk--floating .approval__top,
+.desk--floating .desk__foot,
+.desk--floating .budget,
+.desk--floating .desk__block:not(:first-of-type) { display: none !important; }
+html[data-theme="light"] .desk--floating { padding: 11px 12px 10px; gap: 7px; border-radius: 14px; }
+html[data-theme="light"] .desk--floating .desk__who h2 { font-size: 17px; }
+html[data-theme="light"] .desk--floating .desk__who p { display: none; }
+html[data-theme="light"] .desk--floating .desk__task { font-size: 12.5px; -webkit-line-clamp: 2; color: #cbd5e1; }
+html[data-theme="light"] .desk--floating .approval { padding: 0; background: none; border: none; gap: 7px; }
+html[data-theme="light"] .desk--floating .approval__action { font-size: 12.5px; padding: 6px 9px; border: 1px solid rgb(239 68 68 / 0.5); }
+html[data-theme="light"] .desk--floating .approval__buttons { gap: 6px; }
+html[data-theme="light"] .desk--floating .approval__buttons .btn { padding: 7px 8px; font-size: 13px; border-radius: 9px; }
+html[data-theme="light"] .desk--floating .desk__head .pill { font-size: 10px; padding: 3px 8px; }

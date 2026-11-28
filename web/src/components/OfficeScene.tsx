@@ -29,6 +29,7 @@ const TUNE = {
   hemi: 0.55,
   sun: 2.4,
   fov: 34,
+  env: 0.45, // reflection strength; lower = richer colors
 };
 
 const STATUS_COLOR: Record<AgentStatus, number> = {
@@ -170,6 +171,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     scene.fog = new THREE.Fog(HAZE, 28, 64);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    (scene as unknown as { environmentIntensity: number }).environmentIntensity = TUNE.env;
 
     const camera = new THREE.PerspectiveCamera(TUNE.fov, 1, 0.1, 200);
     const target = new THREE.Vector3(0, TUNE.targetY, 0);
@@ -360,6 +362,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
           hemi.intensity = TUNE.hemi;
           sun.intensity = TUNE.sun;
           camera.fov = TUNE.fov;
+          (scene as unknown as { environmentIntensity: number }).environmentIntensity = TUNE.env;
           resize();
         },
       };
