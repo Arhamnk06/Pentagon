@@ -33,4 +33,6 @@ curl -X POST localhost:8787/agents/nova/deny -H 'content-type: application/json'
 - `seed/`: the tiny signup project agents work on (2 of 4 tests fail on purpose).
 - `src/index.ts`: routes + websocket.
 
-Env (in `server/.env` or the shell): `ANTHROPIC_API_KEY`, `PORT` (8787), `MOCK=1` to force mock, `AUTOSTART=0` to not start demo tasks on boot, `AGENT_MODEL` (claude-opus-5-5), `AGENT_EFFORT` (low), `AGENT_MAX_STEPS` (15), `PRICE_IN` / `PRICE_OUT` ($ per 1M tokens, 4 / 20).
+Env (in `server/.env` or the shell): `ANTHROPIC_API_KEY`, `PORT` (8787), `MOCK=1` to force mock, `AUTOSTART=0` to not start demo tasks on boot, `AGENT_MODEL` (claude-opus-5-5), `AGENT_EFFORT` (low), `AGENT_MAX_STEPS` (15), `PRICE_IN` / `PRICE_OUT` (auto from the model: Opus 5.5 $4/$20, Haiku 5.5 $0.10/$0.50 per 1M tokens).
+
+**Cheap mode:** `AGENT_MODEL=claude-haiku-5-5` in `.env` makes a full demo run cost about a cent.

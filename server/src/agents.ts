@@ -166,8 +166,8 @@ If the human denies something, follow their instruction instead. When done, repl
         tools,
         messages,
         output_config: { effort: EFFORT },
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
+        // Server-side refusal fallback exists for Opus/Sonnet/Fable, not Haiku.
+        ...(MODEL.includes("haiku") ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
       });
       store.addUsage(id, res.usage.input_tokens, res.usage.output_tokens);
       messages.push({ role: "assistant", content: res.content });

@@ -112,3 +112,8 @@ Format:
 - **Picked:** real agents if `ANTHROPIC_API_KEY` is set, mock otherwise (`MOCK=1` forces mock).
 - **Why:** teammates without a key still get a working server; nobody has to remember a flag.
 - **Considered:** a required `MOCK` flag. Easy to forget and confusing.
+
+## Haiku 5.5 as the budget switch (Nafay, 11:50 AM)
+- **Picked:** `AGENT_MODEL=claude-haiku-5-5` supported, with cost tracking that picks the right price per model.
+- **Why:** Haiku is ~40x cheaper than Opus ($0.10 / $0.50 per 1M tokens), so a whole day of runs and rehearsals costs under a dollar. The task is small enough for Haiku.
+- **Considered:** free local models (Ollama): a different API, slow on laptops, and a rewrite of the loop with 4 hours left. Mock-only: free, but loses "real agents".

@@ -3,9 +3,15 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Agent, Decision, LiveMessage, PendingApproval } from "./types.js";
 
-// $ per 1M tokens. claude-opus-5-5 by default.
-export const PRICE_IN = Number(process.env.PRICE_IN ?? 4);
-export const PRICE_OUT = Number(process.env.PRICE_OUT ?? 20);
+// $ per 1M tokens, picked from AGENT_MODEL (override with PRICE_IN / PRICE_OUT).
+const PRICES: Record<string, [number, number]> = {
+  "claude-opus-5-5": [4, 20],
+  "claude-sonnet-5-5": [2, 10],
+  "claude-haiku-5-5": [0.1, 0.5],
+};
+const [defIn, defOut] = PRICES[process.env.AGENT_MODEL ?? "claude-opus-5-5"] ?? [4, 20];
+export const PRICE_IN = Number(process.env.PRICE_IN ?? defIn);
+export const PRICE_OUT = Number(process.env.PRICE_OUT ?? defOut);
 
 const fixturePath = fileURLToPath(new URL("../../fixtures/agents.json", import.meta.url));
 const now = () => new Date().toISOString();

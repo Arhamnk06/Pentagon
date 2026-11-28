@@ -1,3 +1,4 @@
+import "./env.js";
 import express, { type Request, type Response } from "express";
 import cors from "cors";
 import { createServer } from "node:http";
@@ -7,9 +8,6 @@ import { startMock } from "./mock.js";
 import { startAgents } from "./agents.js";
 import type { LiveMessage } from "./types.js";
 
-try {
-  process.loadEnvFile(".env"); // server/.env, holds ANTHROPIC_API_KEY
-} catch {}
 const PORT = Number(process.env.PORT ?? 8787);
 // Real Claude agents when a key is set, unless MOCK=1 forces the simulator.
 const MOCK = process.env.MOCK === "1" || !process.env.ANTHROPIC_API_KEY;
