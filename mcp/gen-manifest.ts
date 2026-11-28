@@ -27,6 +27,8 @@ const manifest = {
           decision: { type: "string", enum: ["approve", "deny"], description: "approve or deny" },
           note: { type: "string", description: "Optional instruction passed to the agent, e.g. 'use npm run test:unit instead'" },
           agent: { type: "string", description: "Agent name, e.g. Nova. Empty = oldest pending request" },
+          always: { type: "boolean", description: "true when the user says 'and always allow that': future identical requests auto-approve" },
+          for_all_agents: { type: "boolean", description: "With always: apply the rule to every agent, not just this one" },
         },
         required: ["decision"],
       },
@@ -34,6 +36,7 @@ const manifest = {
         tf("decision", "Decision (approve or deny)", { required: true }),
         tf("agent", "Agent (empty = oldest request)"),
         tf("note", "Note to the agent", { multiline: true }),
+        { type: "toggle", bind: "{{always}}", label: "Always allow this" },
       ], "Send"),
     },
     {
@@ -74,7 +77,7 @@ const manifest = {
     {
       name: "assign_task",
       title: "Give an agent a task",
-      description: "Give a new task to an AI agent in the Pentagon office. Use when the user asks an agent to do something. Leave agent empty to give it to the first idle agent.",
+      description: "Give a new task to an AI agent in the Pentagon office, e.g. 'Atlas, add a logout function'. An idle agent starts now; a busy one gets it as its next task. Leave agent empty for the first idle agent.",
       inputSchema: {
         type: "object",
         properties: {
@@ -89,9 +92,43 @@ const manifest = {
       ], "Assign"),
     },
     {
+      name: "allow_always",
+      title: "Always allow an action",
+      description: "Create an 'always allow' rule so matching agent requests auto-approve without asking, e.g. 'always let Nova run npm test'. Also releases anything already waiting that matches. Use when the user says always allow, stop asking about, or trust an agent with something.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          match: { type: "string", description: "Text the action must contain, e.g. 'npm test' or 'README.md'" },
+          agent: { type: "string", description: "Agent name, e.g. Nova. Empty = every agent" },
+        },
+        required: ["match"],
+      },
+      confirmation: card("Always allow", [
+        tf("match", "Action contains", { required: true }),
+        tf("agent", "Agent (empty = every agent)"),
+      ], "Allow"),
+    },
+    {
+      name: "set_budget",
+      title: "Set an agent budget",
+      description: "Set a spending cap in US dollars for one agent or every agent. At the cap the agent pauses; raising it resumes the agent. Convert cents to dollars: 'one cent' = 0.01, 'a fifth of a cent' = 0.002. Use usd 0 to remove the budget. Use when the user says give X a budget, cap spending, or give X more money.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          usd: { type: "number", description: "Budget in US dollars, e.g. 0.002. 0 = remove the budget" },
+          agent: { type: "string", description: "Agent name, e.g. Pixel. Empty = every agent" },
+        },
+        required: ["usd"],
+      },
+      confirmation: card("Set budget", [
+        tf("agent", "Agent (empty = every agent)"),
+        tf("usd", "Budget in dollars", { required: true }),
+      ], "Set"),
+    },
+    {
       name: "reset_demo",
       title: "Reset the demo",
-      description: "Reset the Pentagon office demo: stops every agent, restores their projects, zeroes tokens and cost, and restarts their demo tasks. Use only when the user says reset the demo or start over.",
+      description: "Reset the Pentagon office demo: stops every agent, restores their projects, zeroes tokens and cost, clears rules, budgets and queued tasks, and restarts the demo tasks. Use only when the user says reset the demo or start over.",
       inputSchema: { type: "object", properties: {} },
       confirmation: card("Reset the Pentagon demo?", [], "Reset"),
     },

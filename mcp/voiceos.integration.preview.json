@@ -8,6 +8,8 @@
     "approve_pending": { "args": { "decision": "deny", "note": "run npm run test:unit instead" }, "expectedGlanceBlocks": 3 },
     "pause_agent": { "args": { "agent": "Atlas" }, "expectedGlanceBlocks": 2 },
     "assign_task": { "args": { "prompt": "Draft a pricing page" }, "expectedGlanceBlocks": 2 },
+    "allow_always": { "args": { "match": "npm test", "agent": "Nova" }, "expectedGlanceBlocks": 2 },
+    "set_budget": { "args": { "usd": 0.002, "agent": "Pixel" }, "expectedGlanceBlocks": 2 },
     "reset_demo": { "args": {}, "expectedGlanceBlocks": 2 }
   }
 }

@@ -30,6 +30,16 @@ export interface Agent {
   pending_approval: PendingApproval | null;
   last_action: string | null;
   updated_at: string;
+  budget_usd?: number | null;
+  queued_tasks?: string[];
+}
+
+export interface Rule {
+  id: string;
+  agent_id: string | null;
+  match: string;
+  created_at: string;
+  uses: number;
 }
 
 export interface Summary {
@@ -98,7 +108,14 @@ function mock(): Agent[] {
   return mockAgents;
 }
 
+let mockRules: Rule[] = [];
+let ruleSeq = 1;
+function newRule(match: string, agent_id: string | null): Rule {
+  return { id: `rule_${ruleSeq++}`, agent_id, match, created_at: new Date().toISOString(), uses: 0 };
+}
+
 function find(idOrName: string): Agent {
+  if (idOrName === "_none_") throw new Error("Nothing is waiting for approval right now.");
   const key = idOrName.trim().toLowerCase();
   const a = mock().find((x) => x.id === key || x.name.toLowerCase() === key);
   if (!a) throw new Error(`No agent called "${idOrName}". Agents: ${mock().map((x) => x.name).join(", ")}.`);
@@ -152,16 +169,26 @@ export async function getApprovals(): Promise<ApprovalItem[]> {
     .sort((a, b) => a.approval.created_at.localeCompare(b.approval.created_at));
 }
 
-export async function decide(decision: "approve" | "deny", agent?: string, note?: string): Promise<Agent> {
-  const body = note ? { note } : {};
+export async function decide(
+  decision: "approve" | "deny",
+  agent?: string,
+  note?: string,
+  always?: { forAll?: boolean },
+): Promise<Agent> {
+  const body: Record<string, unknown> = note ? { note } : {};
+  if (decision === "approve" && always) {
+    body.always = true;
+    if (always.forAll) body.for_all = true;
+  }
   if (MODE === "real") {
     const path = agent ? `/agents/${encodeURIComponent(agent)}/${decision}` : `/approvals/next/${decision}`;
     return http("POST", path, body);
   }
-  if (agent) return mockDecide(find(agent), decision, note);
-  const next = (await getApprovals())[0];
-  if (!next) throw new Error("Nothing is waiting for approval right now.");
-  return mockDecide(find(next.agent_id), decision, note);
+  const target = agent ? find(agent) : find(((await getApprovals())[0] ?? { agent_id: "" }).agent_id || "_none_");
+  const action = target.pending_approval?.action;
+  const a = mockDecide(target, decision, note);
+  if (decision === "approve" && always && action) mockRules.push(newRule(action, always.forAll ? null : a.id));
+  return a;
 }
 
 export async function setPaused(agent: string, paused: boolean): Promise<Agent> {
@@ -182,15 +209,50 @@ export async function setPaused(agent: string, paused: boolean): Promise<Agent> 
 export async function resetDemo(): Promise<Agent[]> {
   if (MODE === "real") return http("POST", "/demo/reset");
   mockAgents = null;
+  mockRules = [];
   return mock();
 }
 
 export async function assignTask(prompt: string, agent?: string): Promise<Agent> {
   if (MODE === "real") return http("POST", "/tasks", agent ? { agent_id: agent, prompt } : { prompt });
-  const a = agent ? find(agent) : mock().find((x) => x.status === "idle");
-  if (!a) throw new Error("Nobody is idle right now. Name an agent to give it to.");
-  a.current_task = prompt;
-  a.status = "working";
-  touch(a, `Started: ${prompt}`);
+  const a = agent
+    ? find(agent)
+    : mock().find((x) => x.status === "idle") ?? [...mock()].sort((x, y) => (x.queued_tasks?.length ?? 0) - (y.queued_tasks?.length ?? 0))[0];
+  if (a.status === "idle") {
+    a.current_task = prompt;
+    a.status = "working";
+    touch(a, `Started: ${prompt}`);
+  } else {
+    a.queued_tasks = [...(a.queued_tasks ?? []), prompt];
+    touch(a, `Queued: ${prompt}`);
+  }
   return a;
+}
+
+export async function setBudget(usd: number | null, agent?: string): Promise<Agent[]> {
+  if (MODE === "real") {
+    if (agent) return [await http<Agent>("POST", `/agents/${encodeURIComponent(agent)}/budget`, { usd })];
+    return http("POST", "/budget", { usd });
+  }
+  const list = agent ? [find(agent)] : mock();
+  for (const a of list) {
+    a.budget_usd = usd;
+    touch(a, usd === null ? "Budget removed" : `Budget set to $${usd}`);
+  }
+  return list;
+}
+
+export async function addRule(match: string, agent?: string): Promise<Rule> {
+  if (MODE === "real") return http("POST", "/rules", agent ? { match, agent_id: agent } : { match });
+  const agentId = agent ? find(agent).id : null;
+  const rule = newRule(match, agentId);
+  mockRules.push(rule);
+  for (const a of mock()) {
+    const p = a.pending_approval;
+    if (p && (!agentId || a.id === agentId) && p.action.toLowerCase().includes(match.toLowerCase())) {
+      mockDecide(a, "approve");
+      rule.uses++;
+    }
+  }
+  return rule;
 }

@@ -185,3 +185,8 @@ Format:
 - **Picked:** `budget_usd` per agent; at the cap the agent auto-pauses and `/live` sends `budget_hit`; raising the cap resumes it.
 - **Why:** cost control is the business pitch: you can't let AI agents spend without limits. Voice makes it "give Nova one more cent".
 - **Considered:** a single team-wide budget only (less visual), or hard-stopping the task (loses work).
+
+## Voice tools for rules and budgets (Arham, 1:05 PM)
+- **Picked:** `approve_pending` gets `always`; new `allow_always` (POST /rules) and `set_budget` (budget routes); `assign_task` shows "Queued for Atlas" when the agent is busy. Costs under a cent are shown and spoken in cents.
+- **Why:** "approve and always allow that" and "give Pixel a fifth of a cent" are natural spoken commands and make the trust and cost story visible live.
+- **Considered:** leaving them web-only. Weaker demo: the whole point is hands-free control.

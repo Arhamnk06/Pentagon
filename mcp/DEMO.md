@@ -1,5 +1,7 @@
 # Pentagon demo (3 min)
 
+Steps 5 and 6 are extras. Drop them if time is short.
+
 ## Before going up
 - Say **"Pentagon, reset the demo."**
 - Web office open on screen. VoiceOS not in full screen.
@@ -21,11 +23,17 @@ Say: **"Approve."** → Nova starts running the tests.
 Say: **"Deny, only run the signup tests."** → the agent changes what it does.
 "I never touched the keyboard."
 
-**5. Cost (15s)**
+**5. Trust it (20s)**
+Say: **"Approve, and always allow Nova to run tests."**
+"Next time Nova runs tests, it doesn't ask. The feed says auto-approved."
+
+**6. Cost and budgets (30s)**
 Say: **"How much have we spent?"**
 "Every token is tracked. This whole run cost less than a cent."
+Say: **"Give Pixel a budget of a fifth of a cent."** → Pixel hits it and pauses on screen.
+Say: **"Give Pixel one more cent."** → it carries on.
 
-**6. Close (15s)**
+**7. Close (15s)**
 "Agents that ask before they act, and you approve with your voice. That's Pentagon."
 
 ## If something breaks

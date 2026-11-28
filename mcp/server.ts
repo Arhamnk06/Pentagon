@@ -23,7 +23,8 @@ function reply(data: Record<string, unknown>, blocks: Block[]) {
   };
 }
 
-const usd = (n: number) => (n < 1 ? `$${n.toFixed(3)}` : `$${n.toFixed(2)}`);
+const usd = (n: number) => (n >= 1 ? `$${n.toFixed(2)}` : n >= 0.01 ? `$${n.toFixed(3)}` : `${(n * 100).toFixed(2)}¢`);
+const usdSpoken = (n: number) => (n >= 0.01 ? `$${n.toFixed(n >= 1 ? 2 : 3)}` : `${(n * 100).toFixed(2)} cents`);
 const tok = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
 const STATUS: Record<string, string> = {
   working: "Working",
@@ -60,9 +61,11 @@ server.registerTool(
       decision: z.enum(["approve", "deny"]).describe("approve or deny"),
       note: z.string().optional().describe("Optional instruction passed to the agent, e.g. 'use npm run test:unit instead'"),
       agent: z.string().optional().describe("Agent name, e.g. Nova. Empty = oldest pending request"),
+      always: z.boolean().optional().describe("true when the user says 'and always allow that': future identical requests auto-approve"),
+      for_all_agents: z.boolean().optional().describe("With always: apply the rule to every agent, not just this one"),
     },
   },
-  async ({ decision, note, agent }) => {
+  async ({ decision, note, agent, always, for_all_agents }) => {
     const d = String(decision).trim().toLowerCase();
     if (d !== "approve" && d !== "deny") throw new Error(`Decision must be approve or deny, got "${decision}".`);
     const before = await api.getApprovals();
@@ -70,19 +73,21 @@ server.registerTool(
     const item = target
       ? before.find((x) => x.agent_id === target.toLowerCase() || x.agent_name.toLowerCase() === target.toLowerCase())
       : before[0];
-    const a = await api.decide(d, target, clean(note));
+    const ruleOn = d === "approve" && !!always;
+    const a = await api.decide(d, target, clean(note), ruleOn ? { forAll: !!for_all_agents } : undefined);
     const action = item?.approval.action ?? "the request";
     const left = before.length - 1;
     const summary =
       `${d === "approve" ? "Approved" : "Denied"} ${a.name}: ${action}.` +
       (note ? ` Told it: ${note}.` : "") +
+      (ruleOn ? ` ${for_all_agents ? "Every agent" : a.name} can now do that without asking.` : "") +
       (left > 0 ? ` ${left} more waiting.` : " Nothing else waiting.");
     return reply(
-      { summary, decision: d, agent: a.name, action, note: clean(note) ?? null, still_waiting: Math.max(left, 0), agent_state: a },
+      { summary, decision: d, agent: a.name, action, note: clean(note) ?? null, always_allowed: ruleOn, still_waiting: Math.max(left, 0), agent_state: a },
       [
         { type: "header", icon: d === "approve" ? "checkmark.circle" : "xmark.circle", title: `${d === "approve" ? "Approved" : "Denied"} · ${a.name}`, trailing: STATUS[a.status] },
         { type: "list", rows: [{ title: action, subtitle: note ? `Note: ${note}` : a.role, trailing: d === "approve" ? "Go" : "Stop" }] },
-        { type: "badges", items: [{ label: left > 0 ? `${left} more waiting` : "Queue clear" }] },
+        { type: "badges", items: [{ label: left > 0 ? `${left} more waiting` : "Queue clear" }, ...(ruleOn ? [{ label: "Always allowed" }] : [])] },
       ],
     );
   },
@@ -161,7 +166,7 @@ server.registerTool(
     const target = clean(agent);
     if (target) {
       const a = await api.getAgent(target);
-      const summary = `${a.name} has used ${a.tokens_in.toLocaleString()} input and ${a.tokens_out.toLocaleString()} output tokens, about ${usd(a.cost_usd)}.`;
+      const summary = `${a.name} has used ${a.tokens_in.toLocaleString()} input and ${a.tokens_out.toLocaleString()} output tokens, about ${usdSpoken(a.cost_usd)}.`;
       return reply(
         { summary, agent: a.name, tokens_in: a.tokens_in, tokens_out: a.tokens_out, cost_usd: a.cost_usd },
         [
@@ -175,7 +180,7 @@ server.registerTool(
       );
     }
     const [agents, s] = await Promise.all([api.getAgents(), api.getSummary()]);
-    const summary = `The office has spent about ${usd(s.cost_usd)} so far: ` + agents.map((a) => `${a.name} ${usd(a.cost_usd)}`).join(", ") + ".";
+    const summary = `The office has spent about ${usdSpoken(s.cost_usd)} so far: ` + agents.map((a) => `${a.name} ${usdSpoken(a.cost_usd)}`).join(", ") + ".";
     return reply(
       { summary, totals: s, per_agent: agents.map((a) => ({ name: a.name, cost_usd: a.cost_usd, tokens_in: a.tokens_in, tokens_out: a.tokens_out })) },
       [
@@ -186,7 +191,7 @@ server.registerTool(
           { label: "Tokens out", value: tok(s.tokens_out) },
         ] },
         agents.length >= 2
-          ? { type: "bars", labels: agents.slice(0, 7).map((a) => a.name), values: agents.slice(0, 7).map((a) => Number(a.cost_usd.toFixed(4))) }
+          ? { type: "bars", labels: agents.slice(0, 7).map((a) => a.name), values: agents.slice(0, 7).map((a) => Number(a.cost_usd.toFixed(8))) }
           : { type: "divider" },
       ],
     );
@@ -226,7 +231,7 @@ server.registerTool(
   {
     title: "Give an agent a task",
     description:
-      "Give a new task to an AI agent in the Pentagon office. Use when the user asks an agent to do something. Leave agent empty to give it to the first idle agent.",
+      "Give a new task to an AI agent in the Pentagon office, e.g. 'Atlas, add a logout function'. An idle agent starts now; a busy one gets it as its next task. Leave agent empty for the first idle agent.",
     inputSchema: {
       prompt: z.string().describe("The task, in the user's words"),
       agent: z.string().optional().describe("Agent name, e.g. Pixel. Empty = first idle agent"),
@@ -236,12 +241,73 @@ server.registerTool(
     const p = clean(prompt);
     if (!p) throw new Error("Say what the task is.");
     const a = await api.assignTask(p, clean(agent));
-    const summary = `${a.name} is on it: ${p}.`;
+    const queued = (a.queued_tasks ?? []).includes(p) && a.current_task !== p;
+    const pos = queued ? (a.queued_tasks ?? []).indexOf(p) + 1 : 0;
+    const summary = queued ? `Queued for ${a.name}: ${p}. It's up ${pos === 1 ? "next" : `number ${pos}`}.` : `${a.name} is on it: ${p}.`;
     return reply(
-      { summary, agent: a.name, task: p, status: a.status },
+      { summary, agent: a.name, task: p, status: a.status, queued, queue_position: pos || null },
       [
-        { type: "header", icon: "paperplane", title: `Task to ${a.name}`, trailing: STATUS[a.status] },
-        { type: "list", rows: [{ title: p, subtitle: a.role, trailing: "Started" }] },
+        { type: "header", icon: "paperplane", title: queued ? `Queued for ${a.name}` : `Task to ${a.name}`, trailing: STATUS[a.status] },
+        { type: "list", rows: [{ title: p, subtitle: a.role, trailing: queued ? (pos === 1 ? "Up next" : `#${pos}`) : "Started" }] },
+      ],
+    );
+  },
+);
+
+// 7. allow_always
+server.registerTool(
+  "allow_always",
+  {
+    title: "Always allow an action",
+    description:
+      "Create an 'always allow' rule so matching agent requests auto-approve without asking, e.g. 'always let Nova run npm test'. Also releases anything already waiting that matches. Use when the user says always allow, stop asking about, or trust an agent with something.",
+    inputSchema: {
+      match: z.string().describe("Text the action must contain, e.g. 'npm test' or 'README.md'"),
+      agent: z.string().optional().describe("Agent name, e.g. Nova. Empty = every agent"),
+    },
+  },
+  async ({ match, agent }) => {
+    const m = clean(match);
+    if (!m) throw new Error("Say what to always allow, like 'npm test'.");
+    const target = clean(agent);
+    const rule = await api.addRule(m, target);
+    const who = target ? target.charAt(0).toUpperCase() + target.slice(1) : "Every agent";
+    const summary = `${who} won't ask about "${m}" anymore.` + (rule.uses ? ` Released ${rule.uses} waiting request${rule.uses > 1 ? "s" : ""}.` : "");
+    return reply(
+      { summary, rule },
+      [
+        { type: "header", icon: "checkmark.shield", title: "Always allowed", trailing: who },
+        { type: "list", rows: [{ title: m, subtitle: target ? `Only ${who}` : "All agents", trailing: rule.uses ? `Used ${rule.uses}×` : "New rule" }] },
+      ],
+    );
+  },
+);
+
+// 8. set_budget
+server.registerTool(
+  "set_budget",
+  {
+    title: "Set an agent budget",
+    description:
+      "Set a spending cap in US dollars for one agent or every agent. At the cap the agent pauses; raising it resumes the agent. Convert cents to dollars: 'one cent' = 0.01, 'a fifth of a cent' = 0.002. Use usd 0 to remove the budget. Use when the user says give X a budget, cap spending, or give X more money.",
+    inputSchema: {
+      usd: z.number().describe("Budget in US dollars, e.g. 0.002. 0 = remove the budget"),
+      agent: z.string().optional().describe("Agent name, e.g. Pixel. Empty = every agent"),
+    },
+  },
+  async ({ usd: amount, agent }) => {
+    const n = Number(amount);
+    if (!Number.isFinite(n) || n < 0) throw new Error("Budget must be a dollar amount like 0.01.");
+    const cap = n === 0 ? null : n;
+    const target = clean(agent);
+    const agents = await api.setBudget(cap, target);
+    const names = target ? agents.map((a) => a.name).join(", ") : "Every agent";
+    const summary = cap === null ? `Removed the budget for ${names}.` : `${names} now has a budget of ${usdSpoken(cap)}.`;
+    return reply(
+      { summary, budget_usd: cap, agents: agents.map((a) => ({ name: a.name, status: a.status, cost_usd: a.cost_usd, budget_usd: a.budget_usd ?? cap })) },
+      [
+        { type: "header", icon: "gauge", title: cap === null ? "Budget removed" : `Budget ${usd(cap)}`, trailing: names },
+        { type: "list", rows: agents.slice(0, 6).map((a) => ({ title: a.name, subtitle: `Spent ${usd(a.cost_usd)}${cap ? ` of ${usd(cap)}` : ""}`, trailing: STATUS[a.status] ?? a.status })) },
       ],
     );
   },
@@ -253,7 +319,7 @@ server.registerTool(
   {
     title: "Reset the demo",
     description:
-      "Reset the Pentagon office demo: stops every agent, restores their projects, zeroes tokens and cost, and restarts their demo tasks. Use only when the user says reset the demo or start over.",
+      "Reset the Pentagon office demo: stops every agent, restores their projects, zeroes tokens and cost, clears rules, budgets and queued tasks, and restarts the demo tasks. Use only when the user says reset the demo or start over.",
     inputSchema: {},
   },
   async () => {
