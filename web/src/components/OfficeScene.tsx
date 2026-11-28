@@ -6,130 +6,197 @@ import type { Agent, AgentStatus } from "../types";
 import { robotColor } from "./Robot";
 
 /**
- * The office as a small 3D colony: each agent has its own hexagon tile with a dome, a desk with a
- * status monitor and a glossy robot, set on a desert floor that fades into a sky haze. Decorative
- * tiles fill out the world. The live UI floats above each robot as flat 2D cards, re-projected
- * every frame so they follow the slowly drifting camera.
+ * The office as a toy colony on a desert: dark hex plates packed with light-blue pods, copper domes,
+ * red crate stacks, solar panels and tiny walking bots, with rocks floating overhead. Each agent owns
+ * one hex with its own mech; the hex outline glows with the agent's state. Flat 2D cards float above
+ * each agent and are re-projected every frame as the camera drifts.
  */
 
-const RIGHT = new THREE.Vector3(1, 0, -1).normalize(); // screen-right on the ground
-const TOWARD = new THREE.Vector3(1, 0, 1).normalize(); // toward the camera on the ground
-const HEX_R = 2.5; // tile radius (center to corner)
-const SPACING = 4.75; // world units between agent tiles
-const TILE_H = 0.34;
-const CARD_Y = 2.7; // card anchor height above the tile
-const HAZE = 0xf2dcc0;
+const R = 2.2; // hex size (center to corner)
+const GAP = 0.09;
+const PLATE_H = 0.42;
+const CARD_Y = 3.1;
+const RIGHT = new THREE.Vector3(1, 0, -1).normalize();
+const TOWARD = new THREE.Vector3(1, 0, 1).normalize();
 
-/** Camera + light knobs. Exposed on window.__pentagonScene in dev for live tuning. */
+/** Camera + light knobs, exposed on window.__pentagonScene in dev for live tuning. */
 const TUNE = {
-  zoomOut: 1.3, // multiplies the fit distance
-  targetY: 4.2, // higher = tiles sit lower on screen
-  elev: 0.42, // camera pitch in radians
-  exposure: 0.85,
-  hemi: 0.55,
-  sun: 2.4,
-  fov: 34,
-  env: 0.45, // reflection strength; lower = richer colors
+  zoomOut: 1.0,
+  elev: 0.86, // camera pitch (radians); higher looks more straight down
+  targetY: 0.6,
+  exposure: 0.95,
+  env: 0.35,
+  sun: 2.6,
+  hemi: 0.6,
+  fov: 30,
 };
 
 const STATUS_COLOR: Record<AgentStatus, number> = {
-  working: 0x22c55e,
-  waiting: 0xef4444,
-  idle: 0x94a3b8,
-  paused: 0x52525b,
+  working: 0xc6f432, // the reel's yellow-green selection glow
+  waiting: 0xff3b3b,
+  idle: 0x9ca3af,
+  paused: 0x6b7280,
 };
 
-const slot = (i: number, n: number) => RIGHT.clone().multiplyScalar((i - (n - 1) / 2) * SPACING);
+const M = {
+  plate: new THREE.MeshStandardMaterial({ color: 0x464a53, roughness: 0.9 }),
+  plateSide: new THREE.MeshStandardMaterial({ color: 0x2a2d34, roughness: 0.9 }),
+  plateLine: new THREE.MeshBasicMaterial({ color: 0x6b7280 }),
+  plateEdge: new THREE.MeshBasicMaterial({ color: 0xa8b0bd }),
+  pod: new THREE.MeshPhysicalMaterial({ color: 0x8ccaf7, roughness: 0.42, clearcoat: 0.4 }),
+  podDark: new THREE.MeshPhysicalMaterial({ color: 0x5fa8e8, roughness: 0.42, clearcoat: 0.4 }),
+  screen: new THREE.MeshStandardMaterial({ color: 0x1d3fbf, emissive: 0x1d3fbf, emissiveIntensity: 0.35, roughness: 0.3 }),
+  copper: new THREE.MeshStandardMaterial({ color: 0xb8693a, metalness: 0.55, roughness: 0.32 }),
+  red: new THREE.MeshStandardMaterial({ color: 0xd8383a, roughness: 0.55 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.5 }),
+  solar: new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.25, metalness: 0.3 }),
+  solarLine: new THREE.MeshBasicMaterial({ color: 0x93c5fd }),
+  sand: new THREE.MeshStandardMaterial({ color: 0xf0d6b6, roughness: 1 }),
+  rock: new THREE.MeshStandardMaterial({ color: 0x4a3f3a, roughness: 1, flatShading: true }),
+};
 
-const glossy = (color: THREE.ColorRepresentation, rough = 0.22) =>
-  new THREE.MeshPhysicalMaterial({ color, metalness: 0.12, roughness: rough, clearcoat: 1, clearcoatRoughness: 0.1 });
+const G = {
+  pod: new THREE.CylinderGeometry(0.46, 0.5, 0.36, 24),
+  podTop: new THREE.CylinderGeometry(0.4, 0.46, 0.08, 24),
+  screen: new THREE.BoxGeometry(0.42, 0.04, 0.42),
+  domeBase: new THREE.CylinderGeometry(0.62, 0.66, 0.3, 28),
+  dome: new THREE.SphereGeometry(0.56, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+  crate: new THREE.BoxGeometry(0.22, 0.22, 0.22),
+  solar: new THREE.BoxGeometry(0.9, 0.04, 0.6),
+  solarLine: new THREE.BoxGeometry(0.9, 0.045, 0.02),
+  botBody: new THREE.CapsuleGeometry(0.07, 0.1, 4, 8),
+  botHead: new THREE.SphereGeometry(0.075, 12, 10),
+  mast: new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6),
+  rock: new THREE.DodecahedronGeometry(1, 0),
+};
 
-function mesh(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], x = 0, y = 0, z = 0, parent?: THREE.Object3D) {
+function mk(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], parent: THREE.Object3D, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.castShadow = true;
   m.receiveShadow = true;
-  parent?.add(m);
+  parent.add(m);
   return m;
 }
 
-function buildRobot(color: THREE.Color) {
-  const body = glossy(color);
-  const white = glossy(0xf8fafc);
+function rand(seed: number) {
+  let s = (seed * 9301 + 49297) % 233280;
+  return () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+}
+
+/** Flat-top hex centers within `radius` rings of the origin. */
+function hexGrid(radius: number) {
+  const out: { pos: THREE.Vector3 }[] = [];
+  const step = R + GAP / 2;
+  for (let q = -radius; q <= radius; q++)
+    for (let r = Math.max(-radius, -q - radius); r <= Math.min(radius, -q + radius); r++)
+      out.push({ pos: new THREE.Vector3(step * 1.5 * q, 0, step * Math.sqrt(3) * (r + q / 2)) });
+  return out;
+}
+
+function plate(parent: THREE.Object3D) {
+  const prism = mk(new THREE.CylinderGeometry(R - GAP, R - GAP, PLATE_H, 6), [M.plateSide, M.plate, M.plateSide], parent, 0, PLATE_H / 2, 0);
+  prism.castShadow = false;
+  for (let k = 0; k < 3; k++) {
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.004, (R - GAP) * 1.72), M.plateLine);
+    line.position.y = PLATE_H + 0.002;
+    line.rotation.y = (k * Math.PI) / 3 + Math.PI / 6;
+    parent.add(line);
+  }
+  const edge = new THREE.Mesh(new THREE.RingGeometry(R - GAP - 0.05, R - GAP, 6, 1), M.plateEdge);
+  edge.rotation.x = -Math.PI / 2;
+  edge.position.y = PLATE_H + 0.003;
+  parent.add(edge);
+}
+
+function pod(parent: THREE.Object3D, x: number, z: number, dark = false) {
+  const g = new THREE.Group();
+  g.position.set(x, PLATE_H, z);
+  mk(G.pod, dark ? M.podDark : M.pod, g, 0, 0.18, 0);
+  mk(G.podTop, M.pod, g, 0, 0.4, 0);
+  mk(G.screen, M.screen, g, 0, 0.45, 0).castShadow = false;
+  parent.add(g);
+}
+
+function domeHub(parent: THREE.Object3D, x: number, z: number, s = 1) {
+  const g = new THREE.Group();
+  g.position.set(x, PLATE_H, z);
+  g.scale.setScalar(s);
+  mk(G.domeBase, M.pod, g, 0, 0.15, 0);
+  mk(G.dome, M.copper, g, 0, 0.3, 0);
+  parent.add(g);
+}
+
+function crates(parent: THREE.Object3D, x: number, z: number, rnd: () => number) {
+  const g = new THREE.Group();
+  g.position.set(x, PLATE_H, z);
+  for (let i = 0; i < 2; i++)
+    for (let j = 0; j < 2; j++) {
+      const h = 1 + Math.floor(rnd() * 3);
+      for (let k = 0; k < h; k++) mk(G.crate, k % 2 ? M.white : M.red, g, i * 0.24, 0.11 + k * 0.22, j * 0.24);
+    }
+  parent.add(g);
+}
+
+function solar(parent: THREE.Object3D, x: number, z: number, rot: number) {
+  const g = new THREE.Group();
+  g.position.set(x, PLATE_H + 0.12, z);
+  g.rotation.set(-0.35, rot, 0);
+  mk(G.solar, M.solar, g);
+  for (let i = -1; i <= 1; i++) mk(G.solarLine, M.solarLine, g, 0, 0, i * 0.19).castShadow = false;
+  parent.add(g);
+}
+
+function tinyBot(parent: THREE.Object3D, mat: THREE.Material) {
+  const g = new THREE.Group();
+  mk(G.botBody, mat, g, 0, 0.14, 0);
+  mk(G.botHead, M.white, g, 0, 0.29, 0);
+  parent.add(g);
+  return g;
+}
+
+function buildMech(color: THREE.Color) {
+  const body = new THREE.MeshPhysicalMaterial({ color, roughness: 0.3, clearcoat: 0.8 });
   const visorMat = new THREE.MeshPhysicalMaterial({ color: 0x0b1020, roughness: 0.05, metalness: 0.4, clearcoat: 1 });
-  const eyes = new THREE.MeshStandardMaterial({ color: 0x7df9ff, emissive: 0x7df9ff, emissiveIntensity: 2.2 });
+  const eyes = new THREE.MeshStandardMaterial({ color: 0x7df9ff, emissive: 0x7df9ff, emissiveIntensity: 2.4 });
   const g = new THREE.Group();
-
-  mesh(new THREE.CapsuleGeometry(0.11, 0.2, 6, 12), white, -0.15, 0.2, 0, g);
-  mesh(new THREE.CapsuleGeometry(0.11, 0.2, 6, 12), white, 0.15, 0.2, 0, g);
-  mesh(new THREE.CapsuleGeometry(0.34, 0.3, 8, 20), body, 0, 0.76, 0, g);
-  mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 20), white, 0, 0.8, 0.31, g).rotation.x = Math.PI / 2;
-  mesh(new THREE.CapsuleGeometry(0.09, 0.3, 6, 12), white, -0.46, 0.8, 0, g).rotation.z = -0.15;
-
+  mk(new THREE.CapsuleGeometry(0.11, 0.3, 4, 10), M.red, g, -0.18, 0.25, 0);
+  mk(new THREE.CapsuleGeometry(0.11, 0.3, 4, 10), M.red, g, 0.18, 0.25, 0);
+  mk(new THREE.CapsuleGeometry(0.34, 0.3, 8, 18), body, g, 0, 0.85, 0);
+  mk(new THREE.CapsuleGeometry(0.09, 0.3, 4, 10), M.white, g, -0.46, 0.9, 0).rotation.z = -0.15;
   const arm = new THREE.Group();
-  arm.position.set(0.42, 1.0, 0);
+  arm.position.set(0.42, 1.1, 0);
   g.add(arm);
-  mesh(new THREE.CapsuleGeometry(0.09, 0.3, 6, 12), white, 0.04, -0.22, 0, arm).rotation.z = 0.15;
-
-  const head = mesh(new THREE.SphereGeometry(0.52, 40, 28), body, 0, 1.6, 0, g);
-  head.scale.set(1.18, 0.92, 1);
-  const visor = mesh(new THREE.SphereGeometry(0.42, 40, 28), visorMat, 0, 1.58, 0.2, g);
-  visor.scale.set(1.12, 0.66, 0.78);
-  const eyeGeo = new THREE.CapsuleGeometry(0.055, 0.09, 4, 10);
-  mesh(eyeGeo, eyes, -0.15, 1.6, 0.52, g).castShadow = false;
-  mesh(eyeGeo, eyes, 0.15, 1.6, 0.52, g).castShadow = false;
-  mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.28, 8), white, 0, 2.12, 0, g);
-  mesh(new THREE.SphereGeometry(0.07, 16, 12), eyes, 0, 2.28, 0, g).castShadow = false;
-
+  mk(new THREE.CapsuleGeometry(0.09, 0.3, 4, 10), M.white, arm, 0.04, -0.22, 0).rotation.z = 0.15;
+  mk(new THREE.SphereGeometry(0.46, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2), M.copper, g, 0, 1.45, 0);
+  mk(new THREE.CylinderGeometry(0.47, 0.47, 0.22, 28), body, g, 0, 1.36, 0);
+  mk(new THREE.BoxGeometry(0.5, 0.16, 0.1), visorMat, g, 0, 1.38, 0.42).castShadow = false;
+  const eyeGeo = new THREE.BoxGeometry(0.09, 0.06, 0.02);
+  mk(eyeGeo, eyes, g, -0.12, 1.38, 0.475).castShadow = false;
+  mk(eyeGeo, eyes, g, 0.12, 1.38, 0.475).castShadow = false;
+  g.scale.setScalar(1.25);
   return { group: g, arm, eyes };
-}
-
-function buildDesk(screen: THREE.MeshStandardMaterial) {
-  const white = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.35, clearcoat: 0.6 });
-  const dark = new THREE.MeshPhysicalMaterial({ color: 0x1f2937, roughness: 0.3, clearcoat: 0.5 });
-  const g = new THREE.Group();
-  mesh(new THREE.BoxGeometry(1.9, 0.1, 0.95), white, 0, 0.8, 0, g);
-  for (const [x, z] of [[-0.85, -0.38], [0.85, -0.38], [-0.85, 0.38], [0.85, 0.38]]) mesh(new THREE.BoxGeometry(0.07, 0.78, 0.07), white, x, 0.39, z, g);
-  mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), dark, 0, 1.0, -0.22, g);
-  mesh(new THREE.BoxGeometry(1.05, 0.64, 0.06), dark, 0, 1.4, -0.24, g);
-  mesh(new THREE.PlaneGeometry(0.95, 0.54), screen, 0, 1.4, -0.205, g).castShadow = false;
-  mesh(new THREE.BoxGeometry(0.55, 0.03, 0.2), white, 0, 0.865, 0.18, g);
-  return g;
-}
-
-function buildDome(accent: THREE.ColorRepresentation, r = 0.85) {
-  const g = new THREE.Group();
-  mesh(new THREE.SphereGeometry(r, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), glossy(0xf8fafc, 0.3), 0, 0, 0, g);
-  mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.02, 0.12, 40), glossy(accent), 0, 0.06, 0, g);
-  mesh(new THREE.BoxGeometry(r * 0.4, r * 0.5, 0.1), new THREE.MeshStandardMaterial({ color: 0x1e293b }), 0, r * 0.25, r * 0.93, g).castShadow = false;
-  g.rotation.y = Math.PI / 4; // doors face the camera
-  return g;
-}
-
-/** Hexagonal prism (6-sided cylinder), turned so a flat edge faces the camera. */
-function hexTile(r: number, h: number, mat: THREE.Material | THREE.Material[]) {
-  const m = mesh(new THREE.CylinderGeometry(r, r, h, 6), mat);
-  m.rotation.y = Math.PI / 4 + Math.PI / 6;
-  return m;
-}
-
-/** Flat hexagon ring lying on the ground (inner = 0 gives a filled hexagon). */
-function hexRing(outer: number, inner: number, mat: THREE.Material) {
-  const ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 6, 1), mat);
-  ring.rotation.x = -Math.PI / 2;
-  ring.rotation.z = Math.PI / 4 + Math.PI / 6;
-  return ring;
 }
 
 interface Rig {
   group: THREE.Group;
   arm: THREE.Group;
   eyes: THREE.MeshStandardMaterial;
-  screen: THREE.MeshStandardMaterial;
   outline: THREE.MeshBasicMaterial;
   glow: THREE.MeshBasicMaterial;
-  glowMesh: THREE.Mesh;
   anchor: THREE.Vector3;
+  phase: number;
+}
+
+interface Walker {
+  g: THREE.Group;
+  cx: number;
+  cz: number;
+  rad: number;
+  speed: number;
   phase: number;
 }
 
@@ -168,135 +235,144 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     wrap.prepend(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(HAZE, 28, 64);
+    scene.fog = new THREE.Fog(0xf0d6b6, 40, 90);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    (scene as unknown as { environmentIntensity: number }).environmentIntensity = TUNE.env;
+    const sceneEnv = scene as unknown as { environmentIntensity: number };
+    sceneEnv.environmentIntensity = TUNE.env;
 
-    const camera = new THREE.PerspectiveCamera(TUNE.fov, 1, 0.1, 200);
+    const camera = new THREE.PerspectiveCamera(TUNE.fov, 1, 0.1, 300);
     const target = new THREE.Vector3(0, TUNE.targetY, 0);
 
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0xe7c9a0, TUNE.hemi);
+    const hemi = new THREE.HemisphereLight(0xe0ecff, 0xe9c9a3, TUNE.hemi);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfff4e0, TUNE.sun);
-    sun.position.set(-6, 14, 9);
+    const sun = new THREE.DirectionalLight(0xfff1dc, TUNE.sun);
+    sun.position.set(-8, 16, 6);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 });
-    sun.shadow.bias = -0.0004;
+    Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, far: 60 });
+    sun.shadow.bias = -0.0005;
     scene.add(sun);
 
-    // desert floor with a scatter of rocks
-    const sand = new THREE.Mesh(new THREE.CircleGeometry(70, 64), new THREE.MeshStandardMaterial({ color: 0xe8c79d, roughness: 1 }));
+    // desert floor, scattered rocks, and rocks floating overhead
+    const sand = new THREE.Mesh(new THREE.CircleGeometry(120, 64), M.sand);
     sand.rotation.x = -Math.PI / 2;
     sand.receiveShadow = true;
     scene.add(sand);
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0xc9a479, roughness: 1, flatShading: true });
-    const rng = (s: number) => {
-      const x = Math.sin(s * 9301 + 49297) * 233280;
-      return x - Math.floor(x);
-    };
+    const rnd = rand(7);
+    for (let i = 0; i < 40; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = 12 + rnd() * 30;
+      const s = 0.12 + rnd() * 0.35;
+      const rock = mk(G.rock, M.rock, scene, Math.cos(a) * d, s * 0.5, Math.sin(a) * d);
+      rock.scale.setScalar(s);
+      rock.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+    }
+    const floaters: THREE.Mesh[] = [];
     for (let i = 0; i < 26; i++) {
-      const a = rng(i) * Math.PI * 2;
-      const d = 11 + rng(i + 50) * 22;
-      const r = mesh(new THREE.DodecahedronGeometry(0.2 + rng(i + 99) * 0.5, 0), rockMat, Math.cos(a) * d, 0.1, Math.sin(a) * d);
-      r.rotation.set(rng(i + 3), rng(i + 4), rng(i + 5));
-      scene.add(r);
+      const a = rnd() * Math.PI * 2;
+      const d = 9 + rnd() * 24;
+      const rock = mk(G.rock, M.rock, scene, Math.cos(a) * d, 5 + rnd() * 9, Math.sin(a) * d);
+      rock.scale.setScalar(0.15 + rnd() * 0.45);
+      rock.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      rock.castShadow = false;
+      floaters.push(rock);
     }
 
+    // colony: agents get the hexes nearest the camera, spread left to right
     const n = Math.max(agentsRef.current.length, 1);
-    const tileTop = glossy(0xe2e8f0, 0.45);
-    const tileTop2 = glossy(0xd4dce6, 0.5);
-    const tileSide = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6 });
+    const cells = hexGrid(n > 4 ? 3 : 2);
+    const front = [...cells]
+      .sort((a, b) => b.pos.dot(TOWARD) - a.pos.dot(TOWARD))
+      .slice(0, Math.max(n + 2, 5))
+      .sort((a, b) => a.pos.dot(RIGHT) - b.pos.dot(RIGHT));
+    const agentCells: { pos: THREE.Vector3 }[] = [];
+    for (let i = 0; i < n; i++) {
+      const k = n === 1 ? Math.floor(front.length / 2) : Math.round((i / (n - 1)) * (front.length - 1));
+      if (!agentCells.includes(front[k])) agentCells.push(front[k]);
+    }
+    while (agentCells.length < n) agentCells.push(cells.find((c) => !agentCells.includes(c))!);
 
-    // decorative colony tiles behind and beside the agents (u = along screen, v = toward camera)
-    const deco: [number, number, number][] = [
-      [-1.5, -0.87, 0x3b82f6],
-      [-0.5, -0.87, 0xf97316],
-      [0.5, -0.87, 0x3b82f6],
-      [1.5, -0.87, 0xef4444],
-      [-2.0, 0, 0x60a5fa],
-      [2.0, 0, 0xf97316],
-      [-1.0, -1.74, 0x60a5fa],
-      [1.0, -1.74, 0x3b82f6],
-    ];
-    deco.forEach(([u, v, accent], k) => {
-      if (Math.abs(u) > (n - 1) / 2 + 1.6) return;
-      const center = RIGHT.clone().multiplyScalar(u * SPACING).add(TOWARD.clone().multiplyScalar(v * SPACING));
-      const h = TILE_H * 0.8;
-      const tile = hexTile(HEX_R * 0.96, h, [tileSide, k % 2 ? tileTop : tileTop2, tileSide]);
-      tile.position.copy(center).setY(h / 2);
+    const walkers: Walker[] = [];
+    const botMats = [M.pod, M.podDark, M.white];
+    cells.forEach((cell, ci) => {
+      const tile = new THREE.Group();
+      tile.position.copy(cell.pos);
       scene.add(tile);
-      const dome = buildDome(accent, 0.7 + rng(k) * 0.35);
-      dome.position.copy(center).add(RIGHT.clone().multiplyScalar((rng(k + 7) - 0.5) * 1.6)).setY(h);
-      scene.add(dome);
-      if (k % 2 === 0) {
-        const d2 = buildDome(accent, 0.45);
-        d2.position.copy(center).add(RIGHT.clone().multiplyScalar(1.1)).add(TOWARD.clone().multiplyScalar(0.7)).setY(h);
-        scene.add(d2);
+      plate(tile);
+      if (agentCells.includes(cell)) return;
+      const r = rand(ci + 11);
+      const spots: [number, number][] = [];
+      for (let k = 0; k < 9; k++) {
+        const a = r() * Math.PI * 2;
+        const d = 0.3 + r() * (R - 1.0);
+        const x = Math.cos(a) * d;
+        const z = Math.sin(a) * d;
+        if (spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 0.9)) continue;
+        spots.push([x, z]);
+        const kind = r();
+        if (kind < 0.38) pod(tile, x, z, r() < 0.4);
+        else if (kind < 0.55) domeHub(tile, x, z, 0.75 + r() * 0.4);
+        else if (kind < 0.77) crates(tile, x, z, r);
+        else solar(tile, x, z, r() * Math.PI);
       }
-      const mast = mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.4, 8), glossy(0xf8fafc));
-      mast.position.copy(center).add(TOWARD.clone().multiplyScalar(-1)).setY(h + 0.7);
-      scene.add(mast);
+      if (r() < 0.6) mk(G.mast, M.white, tile, (r() - 0.5) * 1.4, PLATE_H + 0.45, (r() - 0.5) * 1.4);
+      for (let b = 0; b < 3; b++) {
+        const bot = tinyBot(scene, botMats[b % 3]);
+        walkers.push({ g: bot, cx: cell.pos.x, cz: cell.pos.z, rad: 0.5 + r() * 1.2, speed: (0.25 + r() * 0.35) * (r() < 0.5 ? -1 : 1), phase: r() * 6.28 });
+      }
     });
 
-    // one tile per agent: colored inlay, status outline + glow, dome, desk, robot
     const rigs = new Map<string, Rig>();
     agentsRef.current.forEach((a, i) => {
-      const center = slot(i, n);
-      const c = robotColor(a.id, agentHue(a.id));
-      const color = new THREE.Color().setHSL(c.h / 360, Math.min(1, c.s / 100 + 0.05), (c.l - 8) / 100);
-
-      const tile = hexTile(HEX_R, TILE_H, [tileSide, tileTop, tileSide]);
-      tile.position.copy(center).setY(TILE_H / 2);
+      const cell = agentCells[i];
+      const tile = new THREE.Group();
+      tile.position.copy(cell.pos);
       scene.add(tile);
 
-      const inlay = hexRing(HEX_R * 0.86, 0, new THREE.MeshStandardMaterial({ color: color.clone().lerp(new THREE.Color(0xffffff), 0.7), roughness: 0.6 }));
-      inlay.position.copy(center).setY(TILE_H + 0.004);
-      inlay.receiveShadow = true;
-      scene.add(inlay);
-
       const outline = new THREE.MeshBasicMaterial({ color: STATUS_COLOR[a.status] });
-      const ring = hexRing(HEX_R, HEX_R - 0.12, outline);
-      ring.position.copy(center).setY(TILE_H + 0.008);
-      scene.add(ring);
-      const glow = new THREE.MeshBasicMaterial({ color: STATUS_COLOR[a.status], transparent: true, opacity: 0.35, depthWrite: false });
-      const glowMesh = hexRing(HEX_R + 0.45, HEX_R - 0.05, glow);
-      glowMesh.position.copy(center).setY(TILE_H + 0.006);
-      scene.add(glowMesh);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(R - GAP - 0.16, R - GAP, 6, 1), outline);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = PLATE_H + 0.01;
+      tile.add(ring);
+      const glow = new THREE.MeshBasicMaterial({ color: STATUS_COLOR[a.status], transparent: true, opacity: 0.3, depthWrite: false });
+      const halo = new THREE.Mesh(new THREE.RingGeometry(R - GAP, R + 0.35, 6, 1), glow);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.03;
+      tile.add(halo);
 
-      const dome = buildDome(color, 0.8);
-      dome.position.copy(center).add(RIGHT.clone().multiplyScalar(1.15)).add(TOWARD.clone().multiplyScalar(-0.95)).setY(TILE_H);
-      scene.add(dome);
+      const bx = -TOWARD.x, bz = -TOWARD.z;
+      domeHub(tile, bx * 1.05 + RIGHT.x * 0.55, bz * 1.05 + RIGHT.z * 0.55, 1.25);
+      pod(tile, bx * 0.6 - RIGHT.x * 1.05, bz * 0.6 - RIGHT.z * 1.05);
+      crates(tile, TOWARD.x * 0.7 + RIGHT.x * 1.0, TOWARD.z * 0.7 + RIGHT.z * 1.0, rand(i + 300));
+      solar(tile, TOWARD.x * 0.9 - RIGHT.x * 0.9, TOWARD.z * 0.9 - RIGHT.z * 0.9, Math.PI / 4);
 
-      const screen = new THREE.MeshStandardMaterial({ color: 0x111827, emissive: STATUS_COLOR[a.status], emissiveIntensity: 0.9 });
-      const desk = buildDesk(screen);
-      desk.position.copy(center).add(RIGHT.clone().multiplyScalar(-0.4)).add(TOWARD.clone().multiplyScalar(-0.55)).setY(TILE_H);
-      desk.rotation.y = Math.PI / 4;
-      scene.add(desk);
-
-      const { group, arm, eyes } = buildRobot(color);
-      group.position.copy(center).add(RIGHT.clone().multiplyScalar(0.7)).add(TOWARD.clone().multiplyScalar(0.8)).setY(TILE_H);
+      const c = robotColor(a.id, agentHue(a.id));
+      const color = new THREE.Color().setHSL(c.h / 360, Math.min(1, c.s / 100), (c.l - 6) / 100);
+      const { group, arm, eyes } = buildMech(color);
+      group.position.set(TOWARD.x * 0.35 - RIGHT.x * 0.1, PLATE_H, TOWARD.z * 0.35 - RIGHT.z * 0.1);
       group.rotation.y = Math.PI / 4;
-      scene.add(group);
+      tile.add(group);
 
-      rigs.set(a.id, { group, arm, eyes, screen, outline, glow, glowMesh, anchor: center.clone().setY(TILE_H + CARD_Y), phase: i * 1.7 });
+      rigs.set(a.id, { group, arm, eyes, outline, glow, anchor: cell.pos.clone().setY(PLATE_H + CARD_Y), phase: i * 1.7 });
     });
 
+    const center = agentCells.reduce((acc, c) => acc.add(c.pos), new THREE.Vector3()).multiplyScalar(1 / agentCells.length);
     let w = 1;
     let h = 1;
-    let dist = 20;
+    let dist = 30;
     const resize = () => {
       w = wrap.clientWidth;
       h = wrap.clientHeight;
       if (!w || !h) return;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
+      camera.fov = TUNE.fov;
       camera.updateProjectionMatrix();
-      // pull back far enough that every agent tile fits across the screen
-      const span = SPACING * (n - 1) + HEX_R * 2 + 2.5;
+      const xs = agentCells.map((c) => c.pos.dot(RIGHT));
+      const span = Math.max(...xs) - Math.min(...xs) + R * 2 + 3;
       const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-      dist = Math.max(16, span / 2 / tanH) * TUNE.zoomOut;
+      dist = Math.max(18, span / 2 / tanH) * TUNE.zoomOut;
     };
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
@@ -308,11 +384,9 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     let raf = 0;
     const tick = () => {
       const t = clock.getElapsedTime();
-
-      // slow drifting camera, the way a strategy game idles
-      const yaw = Math.PI / 4 + Math.sin(t * 0.08) * 0.06;
-      const elev = TUNE.elev + Math.sin(t * 0.11) * 0.015;
-      target.y = TUNE.targetY;
+      const yaw = Math.PI / 4 + Math.sin(t * 0.07) * 0.06;
+      const elev = TUNE.elev + Math.sin(t * 0.1) * 0.015;
+      target.set(center.x, TUNE.targetY, center.z);
       camera.position.set(
         target.x + Math.sin(yaw) * Math.cos(elev) * dist,
         target.y + Math.sin(elev) * dist,
@@ -320,29 +394,35 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       );
       camera.lookAt(target);
 
+      for (const wk of walkers) {
+        const a = wk.phase + t * wk.speed;
+        wk.g.position.set(wk.cx + Math.cos(a) * wk.rad, PLATE_H + Math.abs(Math.sin(t * 8 + wk.phase)) * 0.03, wk.cz + Math.sin(a) * wk.rad);
+        wk.g.rotation.y = -a + (wk.speed > 0 ? Math.PI : 0);
+      }
+      floaters.forEach((f, i) => {
+        f.rotation.y += 0.002 + (i % 3) * 0.001;
+        f.position.y += Math.sin(t * 0.5 + i) * 0.002;
+      });
+
       for (const a of agentsRef.current) {
         const rig = rigs.get(a.id);
         if (!rig) continue;
         const s = a.status;
         const p = t + rig.phase;
-        rig.group.position.y = TILE_H + (s === "working" ? Math.abs(Math.sin(p * 4)) * 0.06 : s === "idle" ? Math.sin(p * 1.6) * 0.05 + 0.04 : 0);
-        rig.group.rotation.x = s === "paused" ? 0.2 : 0;
-        rig.group.rotation.z = s === "paused" ? -0.1 : 0;
+        rig.group.position.y = PLATE_H + (s === "working" ? Math.abs(Math.sin(p * 4)) * 0.07 : s === "idle" ? Math.sin(p * 1.6) * 0.04 + 0.03 : 0);
+        rig.group.rotation.x = s === "paused" ? 0.22 : 0;
         rig.arm.rotation.z = s === "waiting" ? 2.5 + Math.sin(p * 7) * 0.35 : s === "working" ? Math.sin(p * 8) * 0.25 : 0;
 
         const eye = s === "waiting" ? 0xff4d5e : s === "paused" ? 0x334155 : 0x7df9ff;
         rig.eyes.color.setHex(eye);
         rig.eyes.emissive.setHex(eye);
-        rig.eyes.emissiveIntensity = s === "paused" ? 0.2 : Math.sin(p * 0.9) > 0.97 ? 0.2 : 2.2;
+        rig.eyes.emissiveIntensity = s === "paused" ? 0.2 : 2.4;
 
         tmp.setHex(STATUS_COLOR[s]);
-        rig.screen.emissive.copy(tmp);
-        rig.screen.emissiveIntensity = s === "waiting" ? 0.6 + (Math.sin(t * 6) + 1) * 0.5 : s === "paused" ? 0.15 : 0.8;
         rig.outline.color.copy(tmp);
         rig.glow.color.copy(tmp);
-        rig.glow.opacity = s === "waiting" ? 0.25 + (Math.sin(t * 5) + 1) * 0.2 : s === "working" ? 0.28 : 0.12;
+        rig.glow.opacity = s === "waiting" ? 0.25 + (Math.sin(t * 5) + 1) * 0.22 : s === "working" ? 0.32 : 0.12;
 
-        // keep the 2D card pinned above its tile
         const el = cardEls.current.get(a.id);
         if (el) {
           v.copy(rig.anchor).project(camera);
@@ -359,10 +439,9 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         TUNE,
         apply: () => {
           renderer.toneMappingExposure = TUNE.exposure;
+          sceneEnv.environmentIntensity = TUNE.env;
           hemi.intensity = TUNE.hemi;
           sun.intensity = TUNE.sun;
-          camera.fov = TUNE.fov;
-          (scene as unknown as { environmentIntensity: number }).environmentIntensity = TUNE.env;
           resize();
         },
       };
@@ -374,15 +453,8 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       pmrem.dispose();
       renderer.dispose();
       renderer.domElement.remove();
-      scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        m.geometry?.dispose?.();
-        const mat = m.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
-        else mat?.dispose?.();
-      });
+      // shared geometry and materials (M, G) live at module level and are reused across rebuilds
     };
-    // Rebuild only when the set of agents changes; statuses are read live from agentsRef.
   }, [idsKey]);
 
   if (failed) return <>{fallback}</>;

@@ -202,7 +202,7 @@ html[data-theme="light"] .empty h2 { font-weight: 300; font-size: 30px; letter-s
   position: relative;
   min-height: 0;
   overflow: hidden;
-  background: linear-gradient(180deg, #8fbfe8 0%, #c7ddf0 26%, #ead9c3 46%, #f2dcc0 60%, #e8c79d 100%);
+  background: radial-gradient(ellipse 80% 70% at 50% 45%, #f6e3cb, #ebcca8 75%, #e2bf98);
 }
 .scene__canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
 .scene__head { position: absolute; bottom: 22px; left: 28px; z-index: 2; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
@@ -309,3 +309,9 @@ html[data-theme="light"] .desk--floating .approval__action { font-size: 12.5px; 
 html[data-theme="light"] .desk--floating .approval__buttons { gap: 6px; }
 html[data-theme="light"] .desk--floating .approval__buttons .btn { padding: 7px 8px; font-size: 13px; border-radius: 9px; }
 html[data-theme="light"] .desk--floating .desk__head .pill { font-size: 10px; padding: 3px 8px; }
+
+/* Agents that don't need anything show a small nameplate; the full card is only for approvals. */
+.desk--floating:not(.desk--waiting):not(.desk--budget) .desk__block,
+.desk--floating:not(.desk--waiting):not(.desk--budget) .desk__flag { display: none !important; }
+.desk--floating:not(.desk--waiting):not(.desk--budget) { width: fit-content; margin: 0 auto; padding: 7px 10px; }
+.scene__head h2, .scene__head .office-head__eyebrow { text-shadow: 0 1px 0 rgb(255 255 255 / 0.4); }
