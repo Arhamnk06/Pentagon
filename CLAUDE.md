@@ -35,6 +35,7 @@ VoiceOS (Mac notch)
 - Web: `VITE_SERVER_URL=https://pentagon-production.up.railway.app` makes the office talk to it directly (used for the Vercel deploy); locally `PROXY_TARGET=` works too.
 - Agents work through queued demo tasks. `POST /demo/reset` starts over; `{"preset":"site"}` switches to the build-a-website demo (result at `/site/`).
 - Rubric coverage and open items: [RUBRIC.md](./RUBRIC.md). Video plan: agents build a website by voice.
+- **Voice is live (Arham, 1:35 PM):** VoiceOS on Arham's Mac → `/mcp` (`bun server.ts --http`, `localhost:8790/mcp`) → Railway server. Tested end to end: voice approvals show on the Vercel office instantly. 9 tools: office status, what's waiting, approve/deny with a note, approve and always allow, allow always, cost, budgets, pause/resume, assign task (queues on busy agents), reset demo incl. "build a website for X". Confirm cards off: the spoken command alone approves. VoiceOS Pro claimed (code WESTERN). Demo script: [mcp/DEMO.md](./mcp/DEMO.md). Details: [mcp/README.md](./mcp/README.md).
 
 ## Roles and folders
 
