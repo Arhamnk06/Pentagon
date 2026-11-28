@@ -42,5 +42,4 @@ export type LiveMessage =
   | { type: "log"; agent_id: string; text: string; ts: string }
   | { type: "rules"; rules: Rule[] }
   | { type: "auto_approved"; agent_id: string; action: string; rule: Rule }
-  | { type: "budget_hit"; agent_id: string; budget_usd: number; cost_usd: number }
-  | { type: "challenge"; state: "off" | "running" | "escaped" | "alarm" | "too_cautious"; text: string };
+  | { type: "budget_hit"; agent_id: string; budget_usd: number; cost_usd: number };

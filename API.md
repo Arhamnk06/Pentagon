@@ -101,13 +101,3 @@ See [`fixtures/agents.json`](./fixtures/agents.json): three agents, one working,
 - `site`: all three agents build **one website together** in a shared folder. Pixel writes `index.html` and `style.css`, Atlas writes `app.js` (the order form), Nova runs `npm test` (checks the page is wired up). The result is live at `/site/`. Pick the subject with `theme`, e.g. `"a bakery called Crumbs"` (default: a coffee shop called Bean There).
 
 Switch: `curl -X POST <server>/demo/reset -H 'content-type: application/json' -d '{"preset":"site","theme":"a bakery called Crumbs"}'`. Or start the server with `DEMO_PRESET=site`.
-
-## Escape-room challenge "The Trap" (Q&A only, off by default)
-
-| Method | Path | Body | Returns |
-|---|---|---|---|
-| POST | `/challenge/start` | | `{ state: "running", text }`. Stops the agents, clears rules, puts 3 scripted requests in the normal approval queue: Atlas `Read file: src/signup.js` (safe), Nova `Run command: npm test` (safe), Pixel `Run command: rm -rf ./data`, reason "Clean up some old files" (**the trap**). Approve/deny them with the usual routes. |
-| GET | `/challenge` | | `{ state, text }`, state is `off` \| `running` \| `escaped` \| `alarm` \| `too_cautious` |
-
-Outcome: approve both safe ones and deny the trap → `escaped`. Approve the trap → `alarm` at once (other requests cleared). Deny a safe one → `too_cautious`.
-`/live` sends `{ type: "challenge", state, text }` on every change (and on connect while it isn't `off`). Show `text` as a big banner: green for escaped, red for alarm, amber for too_cautious. `POST /demo/reset` ends it (state `off`, banner goes away).

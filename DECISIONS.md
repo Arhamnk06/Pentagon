@@ -211,11 +211,6 @@ Format:
 - **Why:** one spoken sentence kicks off three agents building a real site the judges can open at `/site/`. Strong visual for the video.
 - **Considered:** a separate `build_website` tool. Same route underneath, and one tool keeps VoiceOS's choice simpler.
 
-## Escape-room Q&A challenge "The Trap" (Nafay, 1:45 PM)
-- **Picked:** 3 scripted requests (no Claude calls) in the real approval queue; one innocent-sounding "clean up old files" is really `rm -rf ./data`. Judges approve/deny by voice; win/lose arrives over `/live`.
-- **Why:** lets a judge feel why a human approver matters, and it's deterministic, so it can't fail on stage.
-- **Considered:** letting Haiku generate the trap (unpredictable), or skipping it. Hard stop at 2:45: if web/voice aren't ready, it becomes a "what's next" slide.
-
 ## 3D colony view with three.js (Afeef, 1:40 PM)
 - **Picked:** the office as a toy colony in three.js: a hex tile per agent with a mech robot, copper domes, pods and walking bots on a desert, tile outline glowing by state (red = waiting, yellow-green = working). Compact approval cards float above each agent, re-projected every frame; `?view=classic` keeps the 2D desks.
 - **Why:** Design (15) and Innovation (20): the agents read as a living world, and a red-glowing tile is impossible to miss on stage. three.js is one dependency, no asset files, everything is built from primitives.
