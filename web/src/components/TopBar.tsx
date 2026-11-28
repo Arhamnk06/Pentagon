@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fmtCost, fmtTokens, useAnimatedNumber } from "../format";
+import { ModelBadge } from "./ModelBadge";
 import type { Connection } from "../useOffice";
 import type { Agent } from "../types";
 
@@ -65,6 +66,7 @@ export function TopBar({ agents, connection, sound, onSound, onReset }: Props) {
         <div>
           <h1>Pentagon</h1>
           <p>Agent control tower</p>
+          <ModelBadge />
         </div>
       </div>
 

@@ -56,6 +56,23 @@ code { font-family: var(--mono); background: var(--panel-2); padding: 2px 6px; b
 .brand__mark { width: 34px; height: 34px; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; filter: drop-shadow(0 0 10px rgb(94 234 212 / 0.45)); }
 .brand h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
 .brand p { margin: 0; font-size: 13px; color: var(--muted); }
+.model {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  background: rgb(94 234 212 / 0.1);
+  border: 1px solid rgb(94 234 212 / 0.3);
+  white-space: nowrap;
+}
+.model__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.model--mock { color: var(--muted); background: var(--panel-2); border-color: var(--line); }
 
 .stats { display: flex; gap: 12px; flex: 1; justify-content: center; }
 .kpi {

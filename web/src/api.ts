@@ -22,7 +22,15 @@ async function request<T>(method: "GET" | "POST", path: string, body?: unknown):
 
 const withNote = (note?: string) => (note && note.trim() ? { note: note.trim() } : {});
 
+export interface Health {
+  ok: boolean;
+  mock: boolean;
+  model?: string;
+  last_served_model?: string | null;
+}
+
 export const api = {
+  health: () => request<Health>("GET", "/"),
   agents: () => request<Agent[]>("GET", "/agents"),
   approve: (id: string, note?: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/approve`, withNote(note)),
   deny: (id: string, note?: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/deny`, withNote(note)),
