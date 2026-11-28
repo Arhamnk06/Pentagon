@@ -190,3 +190,8 @@ Format:
 - **Picked:** `approve_pending` gets `always`; new `allow_always` (POST /rules) and `set_budget` (budget routes); `assign_task` shows "Queued for Atlas" when the agent is busy. Costs under a cent are shown and spoken in cents.
 - **Why:** "approve and always allow that" and "give Pixel a fifth of a cent" are natural spoken commands and make the trust and cost story visible live.
 - **Considered:** leaving them web-only. Weaker demo: the whole point is hands-free control.
+
+## Light "agent office" look with robot characters (Afeef, 1:10 PM)
+- **Picked:** light, airy theme with an original SVG robot per agent (gold Atlas, blue Nova, red Pixel) that reacts to state: bobs when working, raises a hand when it needs approval, closes its eyes when paused. Desks float on an angled floor joined by a teal glow line. `?theme=dark` keeps the old dashboard.
+- **Why:** Design is 15 points and the agents read as characters, which makes "they ask, you answer" land on stage. A light screen also projects better in a lit room.
+- **Considered:** 3D rendered robots (no time, heavy assets) and keeping the dark dashboard (solid but generic).
