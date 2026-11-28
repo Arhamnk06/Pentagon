@@ -14,6 +14,16 @@ cd mcp && bun install && bun verify.ts
 
 ## Install in VoiceOS
 
+**This VoiceOS build (Apps → Custom → Create) takes an MCP server URL**, not a folder:
+
+```bash
+cd mcp && bun server.ts --http     # keep this running: http://localhost:8790/mcp
+```
+
+Then Apps → Custom → Create, paste `http://localhost:8790/mcp`, Generate, Save.
+
+Older docs path (folder install, stdio):
+
 Settings → Agent Mode → Integrations → **Install from folder** → pick this `mcp` folder. After edits, hit **Reload**.
 
 `runtime.command` is the full path to bun on Arham's Mac (`/Users/arhamnauman/.bun/bin/bun`), because VoiceOS doesn't get your shell PATH. On another Mac, change it in `gen-manifest.ts` (`which bun`), run `bun gen-manifest.ts`, and Reload.

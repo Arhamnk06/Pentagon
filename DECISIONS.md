@@ -136,3 +136,8 @@ Format:
 - **Picked:** agents default to `claude-haiku-5-5`; Opus 5.5 is one env var away.
 - **Why:** the event has no Anthropic credits; Haiku keeps the whole day's runs under $1 on a $5 top-up, and it's fast, which helps live on stage.
 - **Considered:** Opus by default (~40x the cost for a task this small).
+
+## HTTP MCP mode for VoiceOS (Arham, 12:05 PM)
+- **Picked:** `bun server.ts --http` serves the same tools over Streamable HTTP at `localhost:8790/mcp`; stdio stays the default.
+- **Why:** the VoiceOS build at the event has no "Install from folder"; its Create screen takes an MCP server URL. Same code, two transports.
+- **Considered:** rebuilding the tools in Integration Studio by prompt. Would lose our cards and API logic.

@@ -46,6 +46,7 @@ function clean(s?: string | null): string | undefined {
 
 // ---------- server ----------
 
+function buildServer(): McpServer {
 const server = new McpServer({ name: "pentagon", version: "1.0.0" });
 
 // 1. approve_pending (key demo moment)
@@ -246,5 +247,40 @@ server.registerTool(
   },
 );
 
-await server.connect(new StdioServerTransport());
-console.error(`[pentagon-mcp] running in ${api.MODE} mode${api.MODE === "real" ? ` against ${api.SERVER_URL}` : " (fixtures)"}`);
+return server;
+}
+
+// ---------- transports ----------
+// Default: stdio (VoiceOS local-mcp / manifest install).
+// `bun server.ts --http` (or MCP_HTTP_PORT): Streamable HTTP at http://localhost:8790/mcp,
+// for VoiceOS builds that connect to an MCP server URL.
+
+const modeNote = `${api.MODE} mode${api.MODE === "real" ? ` against ${api.SERVER_URL}` : " (fixtures)"}`;
+const httpPort = process.argv.includes("--http") ? Number(process.env.MCP_HTTP_PORT || 8790) : Number(process.env.MCP_HTTP_PORT || 0);
+
+if (httpPort) {
+  const { createServer } = await import("node:http");
+  const { StreamableHTTPServerTransport } = await import("@modelcontextprotocol/sdk/server/streamableHttp.js");
+  createServer(async (req, res) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Headers", "*");
+    res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
+    if (req.method === "OPTIONS") return res.writeHead(204).end();
+    const path = (req.url || "").split("?")[0];
+    if (path !== "/mcp" && path !== "/") return res.writeHead(404).end("Use /mcp");
+    if (req.method !== "POST") return res.writeHead(405, { Allow: "POST" }).end();
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    let body: unknown;
+    try { body = raw ? JSON.parse(raw) : undefined; } catch { return res.writeHead(400).end("Bad JSON"); }
+    // Stateless: a fresh server + transport per request.
+    const server = buildServer();
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    res.on("close", () => { transport.close(); server.close(); });
+    await server.connect(transport);
+    await transport.handleRequest(req, res, body);
+  }).listen(httpPort, () => console.error(`[pentagon-mcp] HTTP MCP on http://localhost:${httpPort}/mcp, ${modeNote}`));
+} else {
+  await buildServer().connect(new StdioServerTransport());
+  console.error(`[pentagon-mcp] stdio, ${modeNote}`);
+}
