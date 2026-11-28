@@ -13,6 +13,7 @@ export default function App() {
   const now = useNow();
   const waiting = agents.filter((a) => a.pending_approval);
   const view = new URLSearchParams(location.search).get("view") === "classic" || document.documentElement.dataset.theme === "dark" ? "classic" : "3d";
+  document.documentElement.dataset.view = view;
   const classicDesks = (
     <section className="desks">
       {agents.map((a) => (
