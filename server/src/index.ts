@@ -150,7 +150,9 @@ app.post("/demo/reset", (req, res) => {
   const theme = typeof req.body?.theme === "string" && req.body.theme.trim() ? req.body.theme.trim() : undefined;
   store.clearRules();
   if (MOCK) resetMock();
-  else resetAgents({ preset: p, theme });
+  // A plain reset (the office's Reset button sends {}) leaves the agents idle. Naming a project
+  // ("make an escape room" sends a preset) starts the build. { start: true|false } overrides either way.
+  else resetAgents({ preset: p, theme, start: typeof req.body?.start === "boolean" ? req.body.start : p !== undefined || theme !== undefined });
   res.json(store.list());
 });
 

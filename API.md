@@ -57,7 +57,7 @@ interface PendingApproval {
 | GET | `/rules` | | `Rule[]`, the "always allow" rules |
 | POST | `/rules` | `{ match: string, agent_id?: string }` | `Rule`. Future approvals whose action contains `match` (case-insensitive) are auto-approved, for that agent or any agent. Also releases anything already waiting that matches. |
 | DELETE | `/rules/:id` | | `Rule[]` |
-| POST | `/demo/reset` | `{ preset?: "signup" \| "site" \| "escape", theme?: string }` | `Agent[]`: stops every agent, restores their projects, zeroes tokens/cost, clears rules/budgets/queues, restarts the demo tasks. `preset` and `theme` stick for later resets. Use before each rehearsal. |
+| POST | `/demo/reset` | `{ preset?: "signup" \| "site" \| "escape", theme?: string }` | `Agent[]`: stops every agent, restores their projects, zeroes tokens/cost, clears rules/budgets/queues. **A plain reset (`{}`) leaves the agents idle; passing `preset` or `theme` (e.g. "make an escape room") starts the build.** `start: true\|false` overrides. `preset` and `theme` stick for later resets. Use before each rehearsal. |
 | GET | `/site/` | | **Presets "site" and "escape":** what the agents are building, served live. The page **refreshes itself** within a second whenever an agent saves a file. |
 | GET | `/site-version` | | Latest file change time in the site folder (used by the auto-refresh). |
 

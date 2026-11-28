@@ -339,7 +339,7 @@ export function startAgents() {
 }
 
 /** Stop everything, wipe the sandboxes back to the seed project, zero the counters, start the demo tasks again. */
-export function resetAgents(opts: { preset?: Preset; theme?: string } = {}) {
+export function resetAgents(opts: { preset?: Preset; theme?: string; start?: boolean } = {}) {
   if (opts.preset) preset = opts.preset;
   if (opts.theme) siteTheme = opts.theme;
   // "Build an escape room" arrives as preset "site" with that theme: use the escape room project.
@@ -348,5 +348,5 @@ export function resetAgents(opts: { preset?: Preset; theme?: string } = {}) {
   store.cancelAll();
   running.clear();
   rmSync(WORKSPACES, { recursive: true, force: true });
-  startDemo();
+  startDemo(opts.start ?? true);
 }
