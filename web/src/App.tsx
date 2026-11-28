@@ -3,7 +3,7 @@ import { Feed } from "./components/Feed";
 import { Toasts } from "./components/Toasts";
 import { TopBar } from "./components/TopBar";
 import { SERVER_URL } from "./api";
-import { useNow } from "./format";
+import { joinNames, useNow } from "./format";
 import { useOffice } from "./useOffice";
 
 export default function App() {
@@ -19,7 +19,7 @@ export default function App() {
         {waiting.length > 0 && (
           <>
             <span className="alert__dot" />
-            <b>{waiting.map((a) => a.name).join(" and ")}</b>
+            <b>{joinNames(waiting.map((a) => a.name))}</b>
             {waiting.length === 1 ? " is" : " are"} waiting on you. Say “approve” or “deny, do this instead”.
           </>
         )}

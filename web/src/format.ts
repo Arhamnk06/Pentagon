@@ -20,7 +20,7 @@ export function fmtAgo(iso: string, now: number): string {
 }
 
 export function fmtClock(iso: string): string {
-  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 }
 
 /** Stable color per agent so desks, feed and toasts match. */
@@ -60,4 +60,10 @@ export function useAnimatedNumber(target: number, ms = 700): number {
     return () => cancelAnimationFrame(raf);
   }, [target, ms]);
   return value;
+}
+
+/** "Atlas", "Atlas and Nova", "Atlas, Nova and Pixel" */
+export function joinNames(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
 }
