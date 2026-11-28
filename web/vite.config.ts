@@ -11,7 +11,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       "/api": { target, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, "") },
-      "/live": { target: target.replace(/^http/, "ws"), ws: true },
+      // changeOrigin sets Host (Codespaces routes by it); origin header matches the server for the same reason.
+      "/live": { target, ws: true, changeOrigin: true, secure: true, headers: { origin: target } },
     },
   },
 });
