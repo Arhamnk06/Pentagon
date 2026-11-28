@@ -372,7 +372,6 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
   const agentsRef = useRef(agents);
   agentsRef.current = agents;
   const cardEls = useRef(new Map<string, HTMLDivElement>());
-  const buildEls = useRef(new Map<string, HTMLDivElement>());
   const apiRef = useRef<SceneApi | null>(null);
   const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -466,17 +465,10 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       }
       const a = urnd() * Math.PI * 2;
       const d = islandR + 6 + urnd() * 18;
-      cloud.position.set(Math.cos(a) * d, -6 + urnd() * 10, Math.sin(a) * d);
+      cloud.position.set(Math.cos(a) * d, -9 + urnd() * 6, Math.sin(a) * d); // always below the village
       cloud.scale.setScalar(1 + urnd() * 1.2);
       scene.add(cloud);
       drifters.push({ o: cloud, speed: 0.02 + urnd() * 0.03, bob: urnd() * 6, base: cloud.position.y });
-    }
-    for (let k = 0; k < 10; k++) {
-      const a = urnd() * Math.PI * 2;
-      const d = islandR + 3 + urnd() * 10;
-      const rk = mk(G.rock, urnd() < 0.5 ? M.cliff : M.cliffDark, scene, Math.cos(a) * d, -2 + urnd() * 6, Math.sin(a) * d);
-      rk.scale.setScalar(0.4 + urnd() * 0.9);
-      drifters.push({ o: rk, speed: 0.01 + urnd() * 0.02, bob: urnd() * 6, base: rk.position.y });
     }
 
     const hq = buildHQ();
@@ -889,45 +881,18 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         rig.glow.color.copy(tmp);
         rig.glow.opacity = s === "waiting" ? 0.25 + (Math.sin(t * 5) + 1) * 0.22 : s === "working" ? 0.3 : 0.1;
 
-        const counter = buildEls.current.get(a.id);
-        if (counter) {
-          const busy = rig.build && rig.build.kind !== "reset" && !rig.build.popped;
-          const shown = busy ? rig.build!.to : rig.stage;
-          const label = shown >= STAGES && !busy ? `House done ${STAGES}/${STAGES}` : busy ? `Building ${shown}/${STAGES}…` : `House ${shown}/${STAGES}`;
-          if (counter.dataset.label !== label) {
-            counter.dataset.label = label;
-            (counter.firstChild as HTMLElement).textContent = label;
-            counter.classList.toggle("is-done", shown >= STAGES && !busy);
-          }
-          const pct = busy ? ((rig.stage + Math.min(1, (t - rig.build!.t0 - WALK) / BUILD)) / STAGES) * 100 : (rig.stage / STAGES) * 100;
-          (counter.lastChild as HTMLElement).style.width = `${Math.max(0, Math.min(100, pct))}%`;
-        }
-
-        v.copy(rig.anchor);
-        v.y = DECK_H + CARD_Y;
+        // pin the card just above the robot's head, wherever it is walking
+        rig.group.getWorldPosition(v);
+        v.y += 2.75;
         v.project(camera);
         spots.push({ id: a.id, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, visible: v.z < 1 && v.x > -1.3 && v.x < 1.3 && v.y > -1.3 && v.y < 1.5 });
       }
 
-      // spread cards so they don't overlap, keep them on screen, hide ones behind the camera
-      spots.sort((p, q) => p.x - q.x);
-      for (let pass = 0; pass < 3; pass++)
-        for (let k = 1; k < spots.length; k++) {
-          const gap = spots[k].x - spots[k - 1].x;
-          const near = Math.abs(spots[k].y - spots[k - 1].y) < 180;
-          if (near && gap < CARD_GAP) {
-            const push = (CARD_GAP - gap) / 2;
-            spots[k - 1].x -= push;
-            spots[k].x += push;
-          }
-        }
       for (const sp of spots) {
         const el = cardEls.current.get(sp.id);
         if (!el) continue;
         el.style.visibility = sp.visible ? "visible" : "hidden";
-        const x = Math.min(Math.max(sp.x, 130), w - 130);
-        const y = Math.min(Math.max(sp.y, (el.offsetHeight || 0) + 8), h - 8);
-        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+        el.style.transform = `translate(${sp.x}px, ${sp.y}px) translate(-50%, -100%)`;
       }
       spots.length = 0;
 
@@ -1008,16 +973,6 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
             }}
           >
             {renderCard(a, selected === a.id)}
-            <div
-              className="scene__build"
-              ref={(el) => {
-                if (el) buildEls.current.set(a.id, el);
-                else buildEls.current.delete(a.id);
-              }}
-            >
-              <span>House 0/{STAGES}</span>
-              <i />
-            </div>
           </div>
         ))}
       </div>
