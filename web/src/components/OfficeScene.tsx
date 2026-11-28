@@ -235,6 +235,7 @@ interface Particle {
 }
 
 const WALK = 0.8;
+const BUILD_SCALE = 1.4;
 const BUILD = 4.6;
 const POP = 0.45;
 const BACK = 0.8;
@@ -417,7 +418,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       tile.add(halo);
 
       const bx = -TOWARD.x, bz = -TOWARD.z;
-      domeHub(tile, bx * 1.05 + RIGHT.x * 0.55, bz * 1.05 + RIGHT.z * 0.55, 1.25);
+      domeHub(tile, bx * 1.25 + RIGHT.x * 0.35, bz * 1.25 + RIGHT.z * 0.35, 1.15);
       pod(tile, bx * 0.6 - RIGHT.x * 1.05, bz * 0.6 - RIGHT.z * 1.05);
       // the front of each agent tile is left empty: that's where approved work gets built
       const at = (u: number, v: number) => new THREE.Vector3(RIGHT.x * u + TOWARD.x * v, PLATE_H, RIGHT.z * u + TOWARD.z * v);
@@ -489,17 +490,19 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       building.position.copy(spot).setY(0);
       const kinds = [() => pod(building, 0, 0, k % 2 === 1), () => domeHub(building, 0, 0, 0.85), () => crates(building, -0.12, -0.12, rand(k + t))];
       kinds[(k + Math.floor(t)) % kinds.length]();
-      building.scale.set(1, 0.001, 1);
+      building.scale.set(BUILD_SCALE, 0.001, BUILD_SCALE);
       rig.tile.add(building);
       rig.built[k] = building;
       const sc = scaffold();
       sc.position.copy(spot);
+      sc.scale.setScalar(BUILD_SCALE);
       rig.tile.add(sc);
       const { g: bar, fill } = progressBar();
-      bar.position.copy(spot).setY(PLATE_H + 1.55);
+      bar.position.copy(spot).setY(PLATE_H + 2.3);
+      bar.scale.setScalar(1.6);
       rig.tile.add(bar);
       const toHome = rig.home.clone().sub(spot).setY(0).normalize();
-      const stand = spot.clone().add(toHome.multiplyScalar(0.85)).setY(PLATE_H);
+      const stand = spot.clone().add(toHome.multiplyScalar(1.1)).setY(PLATE_H);
       rig.build = { t0: t, spot, stand, building, scaffold: sc, bar, fill, lastHit: 0, popped: false };
       rig.hammer.visible = true;
     };
@@ -584,7 +587,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
               emit(rig.tile, hit.setY(hit.y + 0.2), 2, M.spark, 1.4, 0.04);
             }
             const grow = Math.min(1, k * 1.05);
-            b.building.scale.set(0.9 + grow * 0.1, Math.max(0.001, grow), 0.9 + grow * 0.1);
+            b.building.scale.set(BUILD_SCALE * (0.9 + grow * 0.1), Math.max(0.001, grow) * BUILD_SCALE, BUILD_SCALE * (0.9 + grow * 0.1));
             b.fill.scale.x = Math.max(0.001, k);
             b.fill.position.x = -0.47 * (1 - k);
           } else if (e < WALK + BUILD + POP) {
@@ -596,13 +599,13 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
               emit(rig.tile, b.spot.clone().setY(PLATE_H + 0.6), 16, M.spark, 2.2, 0.06);
               emit(rig.tile, b.spot.clone().setY(PLATE_H + 0.1), 8, M.dust, 1.2, 0.1);
             }
-            const over = 1 + Math.sin(k * Math.PI) * 0.18;
+            const over = BUILD_SCALE * (1 + Math.sin(k * Math.PI) * 0.2);
             b.building.scale.set(over, over, over);
             rig.arm.rotation.x = 0;
             rig.arm.rotation.z = 2.6; // cheer
           } else if (e < WALK + BUILD + POP + BACK) {
             const k = (e - WALK - BUILD - POP) / BACK;
-            b.building.scale.set(1, 1, 1);
+            b.building.scale.setScalar(BUILD_SCALE);
             rig.hammer.visible = false;
             rig.group.position.lerpVectors(b.stand, rig.home, k * k * (3 - 2 * k));
             rig.group.position.y = PLATE_H + Math.abs(Math.sin(k * 14)) * 0.08;
