@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { store } from "./store.js";
 import { startMock, resetMock } from "./mock.js";
-import { startAgents, resetAgents, enqueueTask, MODEL, lastServedModel, preset, siteTheme, SITE_DIR } from "./agents.js";
+import { startAgents, resetAgents, enqueueTask, MODEL, lastServedModel, preset, siteTheme, roomTheme, SITE_DIR } from "./agents.js";
 import type { LiveMessage } from "./types.js";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -27,7 +27,7 @@ const agentOr404 = (req: Request, res: Response) => {
 const note = (req: Request) => (typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim() : undefined);
 
 app.get("/", (_req, res) =>
-  res.json({ ok: true, mock: MOCK, model: MOCK ? null : MODEL, last_served_model: MOCK ? null : lastServedModel, preset, site_theme: preset === "signup" ? null : siteTheme, docs: "see API.md" }),
+  res.json({ ok: true, mock: MOCK, model: MOCK ? null : MODEL, last_served_model: MOCK ? null : lastServedModel, preset, site_theme: preset === "signup" ? null : preset === "escape" ? roomTheme() : siteTheme, docs: "see API.md" }),
 );
 app.get("/agents", (_req, res) => res.json(store.list()));
 app.get("/agents/:id", (req, res) => {

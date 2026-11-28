@@ -45,7 +45,7 @@ const siteTasks = (theme: string): Record<string, string[]> => ({
 
 const DEFAULT_ROOM = "an escape room called The Locked Study, set in a dusty Victorian study";
 // "an escape room" on its own gets the default room; anything more specific ("a pirate ship escape room") is used as is.
-const roomTheme = () => (/escape/i.test(siteTheme) && !/^\s*(an? )?escape room\W*$/i.test(siteTheme) ? siteTheme : DEFAULT_ROOM);
+export const roomTheme = () => (/escape/i.test(siteTheme) && !/^\s*(an? )?escape room\W*$/i.test(siteTheme) ? siteTheme : DEFAULT_ROOM);
 
 const escapeTasks = (theme: string): Record<string, string[]> => ({
   pixel: [
@@ -321,6 +321,8 @@ function startDemo(run = true) {
   for (const a of store.list())
     store.update(a.id, { status: "idle", current_task: null, pending_approval: null, tokens_in: 0, tokens_out: 0, cost_usd: 0, last_action: null });
   for (const a of store.list()) store.update(a.id, { queued_tasks: [], budget_usd: null });
+  // Put the starter project in place now, so /site/ shows "Coming soon" even while the agents wait idle (AUTOSTART=0).
+  if (preset !== "signup") sandbox("pixel");
   if (run)
     for (const [id, [first, ...rest]] of Object.entries(demoTasks()))
       if (store.agents.has(id)) {
