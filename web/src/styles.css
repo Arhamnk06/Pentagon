@@ -291,6 +291,7 @@ code { font-family: var(--mono); background: var(--panel-2); padding: 2px 6px; b
 .btn--ghost { background: transparent; color: var(--muted); border-color: var(--line); padding: 7px 12px; font-size: 13px; }
 .btn--ghost:hover { color: var(--text); border-color: var(--muted); }
 .btn--small { padding: 6px 10px; font-size: 12px; }
+.btn--armed { color: #fff; border-color: var(--waiting); background: rgb(244 63 94 / 0.2); }
 
 /* ---------- Activity feed ---------- */
 .feed {

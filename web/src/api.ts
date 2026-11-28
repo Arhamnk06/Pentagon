@@ -28,4 +28,5 @@ export const api = {
   deny: (id: string, note?: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/deny`, withNote(note)),
   pause: (id: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/pause`, {}),
   resume: (id: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/resume`, {}),
+  resetDemo: () => request<Agent[]>("POST", "/demo/reset", {}),
 };

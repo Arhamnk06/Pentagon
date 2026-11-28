@@ -13,7 +13,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <TopBar agents={agents} connection={connection} sound={sound} onSound={setSound} />
+      <TopBar agents={agents} connection={connection} sound={sound} onSound={setSound} onReset={actions.resetDemo} />
 
       <div className={waiting.length ? "alert alert--on" : "alert"} role="status">
         {waiting.length > 0 && (
