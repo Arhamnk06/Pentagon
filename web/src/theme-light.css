@@ -397,3 +397,8 @@ html[data-theme="light"] .desk--floating .desk__head .pill { font-size: 10px; pa
   .preview { min-height: 480px; }
   .preview-pill { right: 14px; }
 }
+
+/* With the preview open the village is half as wide: smaller heading, no controls hint */
+.floor--preview .scene__hint { display: none; }
+.floor--preview .scene__head h2 { font-size: 26px; }
+.floor--preview .scene__nav button { padding: 6px 10px; font-size: 12px; }
