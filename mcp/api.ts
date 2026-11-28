@@ -222,8 +222,11 @@ export async function setPaused(agent: string, paused: boolean): Promise<Agent> 
   return a;
 }
 
-export async function resetDemo(): Promise<Agent[]> {
-  if (MODE === "real") return http("POST", "/demo/reset");
+export async function resetDemo(opts: { preset?: "signup" | "site"; theme?: string } = {}): Promise<Agent[]> {
+  const body: Record<string, string> = {};
+  if (opts.preset) body.preset = opts.preset;
+  if (opts.theme) body.theme = opts.theme;
+  if (MODE === "real") return http("POST", "/demo/reset", body);
   mockAgents = null;
   mockRules = [];
   return mock();

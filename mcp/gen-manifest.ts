@@ -128,9 +128,18 @@ const manifest = {
     {
       name: "reset_demo",
       title: "Reset the demo",
-      description: "Reset the Pentagon office demo: stops every agent, restores their projects, zeroes tokens and cost, clears rules, budgets and queued tasks, and restarts the demo tasks. Use only when the user says reset the demo or start over.",
-      inputSchema: { type: "object", properties: {} },
-      confirmation: card("Reset the Pentagon demo?", [], "Reset"),
+      description: "Reset the Pentagon office demo and start the agents fresh (zeroes cost, clears rules, budgets and queues). Use when the user says reset the demo or start over, or asks the agents to build a website: then set preset 'site' and theme to what the site is for, e.g. 'a bakery called Crumbs'. Preset 'signup' is the coding demo. Leave both empty to restart whatever demo is running.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          preset: { type: "string", enum: ["signup", "site"], description: "'site' = all agents build one website together; 'signup' = coding demo. Empty = keep current" },
+          theme: { type: "string", description: "With preset site: what the website is for, e.g. 'a bakery called Crumbs'" },
+        },
+      },
+      confirmation: card("Reset the Pentagon demo?", [
+        tf("preset", "Demo (site or signup, empty = current)"),
+        tf("theme", "Website for (site demo only)"),
+      ], "Reset"),
     },
   ],
 };

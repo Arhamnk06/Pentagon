@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { DEFAULT_AGENTS } from "./defaultAgents.js";
 import { fileURLToPath } from "node:url";
 import type { Agent, Decision, LiveMessage, PendingApproval, Rule } from "./types.js";
 
@@ -29,7 +30,8 @@ class Store extends EventEmitter {
   private ruleSeq = 1;
 
   load() {
-    const list: Agent[] = JSON.parse(readFileSync(fixturePath, "utf8"));
+    // The repo fixture when it exists (local dev), else the bundled copy (deployed with only /server).
+    const list: Agent[] = existsSync(fixturePath) ? JSON.parse(readFileSync(fixturePath, "utf8")) : structuredClone(DEFAULT_AGENTS);
     for (const a of list) this.agents.set(a.id, { ...a, budget_usd: a.budget_usd ?? null, queued_tasks: a.queued_tasks ?? [], updated_at: now() });
     // Fixture approvals have no waiting loop; that's fine, resolve just clears them.
   }

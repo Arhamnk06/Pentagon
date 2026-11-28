@@ -10,6 +10,6 @@
     "assign_task": { "args": { "prompt": "Draft a pricing page" }, "expectedGlanceBlocks": 2 },
     "allow_always": { "args": { "match": "npm test", "agent": "Nova" }, "expectedGlanceBlocks": 2 },
     "set_budget": { "args": { "usd": 0.002, "agent": "Pixel" }, "expectedGlanceBlocks": 2 },
-    "reset_demo": { "args": {}, "expectedGlanceBlocks": 2 }
+    "reset_demo": { "args": { "preset": "site", "theme": "a bakery called Crumbs" }, "expectedGlanceBlocks": 2 }
   }
 }

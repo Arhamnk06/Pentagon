@@ -29,12 +29,12 @@ VoiceOS (Mac notch)
 `/server` is the single source of truth. `/mcp` and `/web` never talk to each other, only to `/server`.
 **The contract between them is [API.md](./API.md).** Read it before writing any code that calls the server. Why we chose each piece is in [DECISIONS.md](./DECISIONS.md).
 
-## Status (updated 12:15 PM)
+## Status (updated 1:20 PM)
 
-- **Server is live with real Claude agents (Haiku 5.5):** `https://bookish-space-fiesta-r4gj94wwpwrr35vwq-8787.app.github.dev`, websocket at `wss://…same host…/live`. Runs in Nafay's Codespace; if it stops answering, ask Nafay. Locally, `cd server && npm run dev` gives you a mock server on 8787 without a key.
-- Three agents (Atlas, Nova, Pixel) each work through 3 demo tasks and keep asking for approval. `POST /demo/reset` starts them over.
-- Rubric coverage and open items: [RUBRIC.md](./RUBRIC.md).
-- Next: `/web` and `/mcp` switch from fixtures to the live URL.
+- **Server is live on Railway with real Claude agents (Haiku 5.5):** `https://pentagon-production.up.railway.app`, websocket `wss://pentagon-production.up.railway.app/live`. Always on, no Codespace needed. Railway does NOT auto-deploy on push (repo is Arham's, deploy is from Nafay's account): after server changes, Nafay clicks Check for updates → Redeploy.
+- Web: `VITE_SERVER_URL=https://pentagon-production.up.railway.app` makes the office talk to it directly (used for the Vercel deploy); locally `PROXY_TARGET=` works too.
+- Agents work through queued demo tasks. `POST /demo/reset` starts over; `{"preset":"site"}` switches to the build-a-website demo (result at `/site/`).
+- Rubric coverage and open items: [RUBRIC.md](./RUBRIC.md). Video plan: agents build a website by voice.
 
 ## Roles and folders
 
