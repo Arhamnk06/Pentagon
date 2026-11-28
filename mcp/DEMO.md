@@ -42,6 +42,6 @@ Say: **"Give Pixel one more cent."** → it carries on.
 
 ## Setup details (only if starting from scratch)
 1. VoiceOS free month claimed (code **WESTERN**).
-2. `mcp/config.json` has `"server_url"` set to Nafay's server.
+2. `mcp/config.json` has `"server_url": "https://pentagon-production.up.railway.app"` (Nafay's Railway server).
 3. Run and leave open: `cd ~/"Loose Code"/Pentagon/mcp && ~/.bun/bin/bun server.ts --http`
 4. VoiceOS → Apps → Custom shows **Pentagon** (`http://localhost:8790/mcp`), 7 actions.
