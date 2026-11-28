@@ -153,8 +153,11 @@ app.post("/demo/reset", (req, res) => {
 });
 
 // The website the agents are building (preset "site"). No caching, so a refresh shows their latest edit.
+// "/site" without the slash would load the page but break its relative style.css/app.js links.
+app.use("/site", (req, res, next) => (req.originalUrl === "/site" ? res.redirect(301, "/site/") : next()));
 app.use("/site", express.static(SITE_DIR, { etag: false, lastModified: false, setHeaders: (r) => r.setHeader("Cache-Control", "no-store") }));
-app.get("/site", (_req, res) => res.status(404).send("No website yet. Start the website demo: POST /demo/reset with {\"preset\":\"site\"}."));
+// Agents sometimes link "/style.css" or "/app.js" (absolute). Serve those from the site too.
+app.get(["/style.css", "/app.js"], (req, res, next) => (preset === "site" ? res.sendFile(req.path.slice(1), { root: SITE_DIR, headers: { "Cache-Control": "no-store" } }, (e) => e && next()) : next()));
 
 const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/live" });

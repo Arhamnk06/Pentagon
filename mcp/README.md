@@ -1,57 +1,55 @@
 # /mcp (owner: Arham)
 
-VoiceOS integration for Pentagon: an MCP server over stdio (`server.ts`) plus `voiceos.integration.json`. Every tool is a thin call to `/server` (see [../API.md](../API.md)) and returns JSON for VoiceOS to narrate plus glance blocks for the notch card.
+VoiceOS integration for Pentagon. An MCP server (`server.ts`) whose tools are thin calls to `/server` (see [../API.md](../API.md)). Each tool returns JSON for VoiceOS to narrate plus glance blocks for the notch card.
 
-## Run it
+## Run it (what we use on demo day)
 
-Needs [bun](https://bun.sh) (`curl -fsSL https://bun.sh/install | bash`).
-
-```bash
-cd mcp && bun install && bun verify.ts
-```
-
-`verify.ts` does the MCP handshake, checks the manifest matches the server, checks confirmation bindings, then calls every tool. Run it after every change.
-
-## Install in VoiceOS
-
-**This VoiceOS build (Apps → Custom → Create) takes an MCP server URL**, not a folder:
+Needs [bun](https://bun.sh) on the Mac running VoiceOS.
 
 ```bash
-cd mcp && bun server.ts --http     # keep this running: http://localhost:8790/mcp
+cd mcp && bun install
+echo '{ "server_url": "https://pentagon-production.up.railway.app" }' > config.json
+bun server.ts --http     # keep this tab open: http://localhost:8790/mcp
 ```
 
-Then Apps → Custom → Create, paste `http://localhost:8790/mcp`, Generate, Save.
+Then in VoiceOS: **Apps → Custom → Create**, paste `http://localhost:8790/mcp`, Generate, Save. Rename it **Pentagon**. Turn **Confirm custom actions** off so voice alone approves (no tap needed).
 
-Older docs path (folder install, stdio):
+The log on the app's page should say **"discovered 9 tools"**. If it says **"fetch failed"**, the `bun server.ts --http` tab isn't running.
 
-Settings → Agent Mode → Integrations → **Install from folder** → pick this `mcp` folder. After edits, hit **Reload**.
-
-`runtime.command` is the full path to bun on Arham's Mac (`/Users/arhamnauman/.bun/bin/bun`), because VoiceOS doesn't get your shell PATH. On another Mac, change it in `gen-manifest.ts` (`which bun`), run `bun gen-manifest.ts`, and Reload.
-
-## Fake data vs real server
-
-- Default is **mock mode**: serves `../fixtures/agents.json` from memory and fakes approve/deny/pause/tasks.
-- Real server: set `"server_url": "http://localhost:8787"` in `config.json` (or the `SERVER_URL` env var), then Reload in VoiceOS. If the server runs on Nafay's laptop, use his LAN IP instead of localhost.
+After a tool change here: restart `bun server.ts --http`, then Uninstall the app in VoiceOS and add the URL again (VoiceOS caches the tool list).
 
 ## Tools
 
-| Tool | Kind | Calls |
+| Tool | Say | Calls |
 |---|---|---|
-| `approve_pending` { decision, note?, agent? } | action (confirm card) | `POST /approvals/next/{approve,deny}` or `/agents/:id/{approve,deny}` |
-| `pending_approvals` | read | `GET /approvals` |
-| `office_status` | read | `GET /summary` + `GET /agents` |
-| `agent_cost` { agent? } | read | `GET /agents/:id` or `GET /summary` + `GET /agents` |
-| `pause_agent` { agent, resume? } | action (confirm card) | `POST /agents/:id/{pause,resume}` |
-| `assign_task` { prompt, agent? } | action (confirm card) | `POST /tasks` |
-| `reset_demo` | action (confirm card) | `POST /demo/reset` |
+| `office_status` | "Office status" | `GET /agents` |
+| `pending_approvals` | "What's waiting on me?" | `GET /approvals` |
+| `approve_pending` { decision, note?, agent?, always?, for_all_agents? } | "Approve" · "Deny, only run the signup tests" · "Approve and always allow that" | `POST /approvals/next/{approve,deny}` or `/agents/:id/{approve,deny}` |
+| `allow_always` { match, agent? } | "Always let Nova run npm test" | `POST /rules` |
+| `agent_cost` { agent? } | "How much have we spent?" | `GET /agents[/:id]` |
+| `set_budget` { usd, agent? } | "Give Pixel a budget of a fifth of a cent" | `POST /agents/:id/budget` or `/budget` |
+| `pause_agent` { agent, resume? } | "Pause Atlas" · "Resume Atlas" | `POST /agents/:id/{pause,resume}` |
+| `assign_task` { prompt, agent? } | "Atlas, add a logout function" | `POST /tasks` (busy agent = queued) |
+| `reset_demo` { preset?, theme? } | "Reset the demo" · "Build a website for a bakery called Crumbs" | `POST /demo/reset` |
 
-Action tools show a VoiceOS confirmation card before they run (VoiceOS requires this). Read tools don't.
+`approve_pending` acts on one request per command unless you say "approve all". Costs under a cent are shown and spoken in cents.
+
+## Fake data
+
+`config.json` with `"server_url": ""` (the repo default) runs off `../fixtures/agents.json` in memory, faking approvals, rules, budgets and queues. Use it if the server is down: restart `bun server.ts --http` and the cards keep working.
+
+## Test
+
+```bash
+bun verify.ts                       # every tool, against fake data
+SERVER_URL=<server> bun verify.ts   # same, against a real server
+```
 
 ## Files
 
-- `server.ts`: the tools and notch cards
-- `api.ts`: data layer, mock or real
-- `gen-manifest.ts`: builds `voiceos.integration.json` (edit this, not the JSON)
+- `server.ts`: the tools and notch cards. `--http` = Streamable HTTP on port 8790 (what VoiceOS uses); no flag = stdio
+- `api.ts`: data layer, fake or real
+- `config.json`: `server_url` switch (keep your local edit out of commits)
+- `gen-manifest.ts` → `voiceos.integration.json`: manifest for VoiceOS builds that install from a folder (Settings → Agent Mode → Integrations → Install from folder). Not used by the URL flow.
 - `verify.ts` + `voiceos.integration.preview.json`: smoke test
-- `config.json`: `server_url` switch
 - `DEMO.md`: the demo script
