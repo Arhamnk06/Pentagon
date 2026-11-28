@@ -20,7 +20,9 @@ Click anywhere once after opening the page so the browser allows the approval ch
 
 - `src/useOffice.ts`: the only code that talks to `/server`. `GET /agents` on load, then `ws://…/live`: `snapshot` replaces all, `agent_update` replaces one agent by id, `approval_requested` shows a toast and plays a chime, `log` goes to the activity feed. Reconnects on its own every 1.5s.
 - `src/api.ts`: REST calls (approve, deny, pause, resume). The returned Agent is applied immediately so buttons feel instant.
-- `src/components/`: `TopBar` (totals + connection), `Desk`, `Feed`, `Toasts`.
+- `src/components/`: `TopBar` (totals, connection, **Reset demo**: `POST /demo/reset`, needs two clicks), `Desk`, `Feed`, `Toasts`.
+
+Against Nafay's live server: `PROXY_TARGET=https://bookish-space-fiesta-r4gj94wwpwrr35vwq-8787.app.github.dev npm run dev`. Hit **Reset demo** before every rehearsal and right before going on stage.
 - `src/styles.css`: all styling, plain CSS. Status colors: green working, slate idle, **red waiting**, grey paused (matches `mcp/DEMO.md`).
 
 Only uses what's in [../API.md](../API.md).

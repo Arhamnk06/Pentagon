@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { fmtCost, fmtTokens, useAnimatedNumber } from "../format";
 import type { Connection } from "../useOffice";
 import type { Agent } from "../types";
@@ -13,9 +14,43 @@ interface Props {
   connection: Connection;
   sound: boolean;
   onSound: (on: boolean) => void;
+  onReset: () => Promise<void>;
 }
 
-export function TopBar({ agents, connection, sound, onSound }: Props) {
+/** Two clicks to reset, so a stray click on stage can't wipe the run. */
+function ResetButton({ onReset }: { onReset: () => Promise<void> }) {
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!armed) return;
+    const t = window.setTimeout(() => setArmed(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [armed]);
+
+  const click = async () => {
+    if (!armed) return setArmed(true);
+    setArmed(false);
+    setBusy(true);
+    setFailed(false);
+    try {
+      await onReset();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <button className={armed ? "btn btn--ghost btn--small btn--armed" : "btn btn--ghost btn--small"} onClick={click} disabled={busy}>
+      {busy ? "Resetting…" : armed ? "Click again to reset" : failed ? "Reset failed, retry" : "Reset demo"}
+    </button>
+  );
+}
+
+export function TopBar({ agents, connection, sound, onSound, onReset }: Props) {
   const working = agents.filter((a) => a.status === "working").length;
   const waiting = agents.filter((a) => a.pending_approval).length;
   const tokens = useAnimatedNumber(agents.reduce((s, a) => s + a.tokens_in + a.tokens_out, 0));
@@ -56,6 +91,7 @@ export function TopBar({ agents, connection, sound, onSound }: Props) {
       </div>
 
       <div className="topbar__right">
+        <ResetButton onReset={onReset} />
         <button className="btn btn--ghost btn--small" onClick={() => onSound(!sound)} title="Chime on new approvals">
           Sound {sound ? "on" : "off"}
         </button>

@@ -131,6 +131,12 @@ export function useOffice() {
     deny: (id: string, note?: string) => apply(api.deny(id, note)),
     pause: (id: string) => apply(api.pause(id)),
     resume: (id: string) => apply(api.resume(id)),
+    resetDemo: async () => {
+      const list = await api.resetDemo();
+      replaceAll(list);
+      setFeed([]);
+      setToasts([]);
+    },
   };
 
   return { agents, feed, toasts, connection, sound, setSound, dismissToast, actions };
