@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { store } from "./store.js";
 import { startMock, resetMock } from "./mock.js";
-import { startAgents, resetAgents, enqueueTask, MODEL, lastServedModel } from "./agents.js";
+import { startAgents, resetAgents, enqueueTask, MODEL, lastServedModel, preset, siteTheme, SITE_DIR } from "./agents.js";
 import type { LiveMessage } from "./types.js";
 
 const PORT = Number(process.env.PORT ?? 8787);
@@ -25,7 +25,7 @@ const agentOr404 = (req: Request, res: Response) => {
 const note = (req: Request) => (typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim() : undefined);
 
 app.get("/", (_req, res) =>
-  res.json({ ok: true, mock: MOCK, model: MOCK ? null : MODEL, last_served_model: MOCK ? null : lastServedModel, docs: "see API.md" }),
+  res.json({ ok: true, mock: MOCK, model: MOCK ? null : MODEL, last_served_model: MOCK ? null : lastServedModel, preset, site_theme: preset === "site" ? siteTheme : null, docs: "see API.md" }),
 );
 app.get("/agents", (_req, res) => res.json(store.list()));
 app.get("/agents/:id", (req, res) => {
@@ -141,12 +141,20 @@ app.post("/budget", (req, res) => {
 });
 
 // Demo helper: stop all agents, restore their projects, zero the counters, start the demo tasks again.
-app.post("/demo/reset", (_req, res) => {
+// Body (optional): { preset: "signup" | "site", theme: "a bakery called Crumbs" }. Both stick for later resets.
+app.post("/demo/reset", (req, res) => {
+  const p = req.body?.preset;
+  if (p !== undefined && p !== "signup" && p !== "site") return res.status(400).json({ error: 'preset must be "signup" or "site"' });
+  const theme = typeof req.body?.theme === "string" && req.body.theme.trim() ? req.body.theme.trim() : undefined;
   store.clearRules();
   if (MOCK) resetMock();
-  else resetAgents();
+  else resetAgents({ preset: p, theme });
   res.json(store.list());
 });
+
+// The website the agents are building (preset "site"). No caching, so a refresh shows their latest edit.
+app.use("/site", express.static(SITE_DIR, { etag: false, lastModified: false, setHeaders: (r) => r.setHeader("Cache-Control", "no-store") }));
+app.get("/site", (_req, res) => res.status(404).send("No website yet. Start the website demo: POST /demo/reset with {\"preset\":\"site\"}."));
 
 const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/live" });

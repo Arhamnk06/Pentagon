@@ -30,7 +30,8 @@ curl -X POST localhost:8787/agents/nova/deny -H 'content-type: application/json'
 - `src/store.ts`: in-memory state. Real agent loops call `store.addUsage()`, `store.log()`, `await store.requestApproval(id, action, reason)` (resolves with `{decision, note}` when the human answers), and `await store.untilResumed(id)` between steps.
 - `src/agents.ts`: real Claude agent loops, tools (`list_files`, `read_file`, `write_file`*, `run_command`*; * = needs approval), sandbox + command allowlist.
 - `src/mock.ts`: fake activity for mock mode.
-- `seed/`: the tiny signup project agents work on (2 of 4 tests fail on purpose).
+- `seed/`: the tiny signup project agents work on in the `signup` preset (2 of 4 tests fail on purpose).
+- `seed-site/`: the starter for the `site` preset, where all three agents build one website together, served at `/site/`. `npm test` there runs `check.js`.
 - `src/index.ts`: routes + websocket.
 
 Env (in `server/.env` or the shell): `ANTHROPIC_API_KEY`, `PORT` (8787), `MOCK=1` to force mock, `AUTOSTART=0` to not start demo tasks on boot, `AGENT_MODEL` (claude-haiku-5-5; set claude-opus-5-5 for the stronger model), `AGENT_EFFORT` (low), `AGENT_MAX_STEPS` (15), `PRICE_IN` / `PRICE_OUT` (auto from the model: Opus 5.5 $4/$20, Haiku 5.5 $0.10/$0.50 per 1M tokens).

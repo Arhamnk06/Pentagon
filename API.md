@@ -42,7 +42,7 @@ interface PendingApproval {
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| GET | `/` | | `{ ok, mock, model, last_served_model }`: health check; `last_served_model` is what the Claude API actually answered with |
+| GET | `/` | | `{ ok, mock, model, last_served_model, preset, site_theme }`: health check; `last_served_model` is what the Claude API actually answered with |
 | GET | `/agents` | | `Agent[]` |
 | GET | `/agents/:id` | | `Agent` |
 | GET | `/summary` | | `{ agents: number, working: number, waiting: number, tokens_in: number, tokens_out: number, cost_usd: number }` |
@@ -57,7 +57,8 @@ interface PendingApproval {
 | GET | `/rules` | | `Rule[]`, the "always allow" rules |
 | POST | `/rules` | `{ match: string, agent_id?: string }` | `Rule`. Future approvals whose action contains `match` (case-insensitive) are auto-approved, for that agent or any agent. Also releases anything already waiting that matches. |
 | DELETE | `/rules/:id` | | `Rule[]` |
-| POST | `/demo/reset` | | `Agent[]`: stops every agent, restores their projects, zeroes tokens/cost, restarts the demo tasks. Use before each rehearsal. |
+| POST | `/demo/reset` | `{ preset?: "signup" \| "site", theme?: string }` | `Agent[]`: stops every agent, restores their projects, zeroes tokens/cost, clears rules/budgets/queues, restarts the demo tasks. `preset` and `theme` stick for later resets. Use before each rehearsal. |
+| GET | `/site/` | | **Preset "site" only:** the website the agents are building, served live (no cache, refresh to see their latest edit). |
 
 `Rule` = `{ id: "rule_1", agent_id: string | null, match: string, created_at: string, uses: number }`. `/demo/reset` clears all rules, budgets and queued tasks.
 
@@ -93,3 +94,10 @@ See [`fixtures/agents.json`](./fixtures/agents.json): three agents, one working,
 - Tools that need approval (e.g. `run_command`, `write_file`) put a `PendingApproval` on the agent, set status `waiting`, and the loop awaits a promise resolved by `/approve` or `/deny`.
 - After each response add `usage.input_tokens` / `usage.output_tokens`; `cost_usd` uses the price of the model in use (Haiku 5.5 by default: `in/1e6*0.1 + out/1e6*0.5`).
 - Run commands in a sandboxed scratch dir with a whitelist. This is a demo, keep it safe.
+
+## Demo presets
+
+- `signup` (default): each agent has its own copy of a tiny signup service with 2 failing tests.
+- `site`: all three agents build **one website together** in a shared folder. Pixel writes `index.html` and `style.css`, Atlas writes `app.js` (the order form), Nova runs `npm test` (checks the page is wired up). The result is live at `/site/`. Pick the subject with `theme`, e.g. `"a bakery called Crumbs"` (default: a coffee shop called Bean There).
+
+Switch: `curl -X POST <server>/demo/reset -H 'content-type: application/json' -d '{"preset":"site","theme":"a bakery called Crumbs"}'`. Or start the server with `DEMO_PRESET=site`.
