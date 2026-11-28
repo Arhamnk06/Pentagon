@@ -120,9 +120,9 @@ function crates(parent: THREE.Object3D, x: number, z: number, rnd: () => number)
 
 /**
  * A house built in stages, one stage per approval:
- * 0 foundation + wooden frame, 1 walls, 2 roof, 3 door + lit windows, 4 chimney, flag and fence (done).
+ * 0 foundation + frame, 1 walls, 2 roof, 3 door, 4 lit windows, 5 chimney + fence, 6 flag (finished).
  */
-const STAGES = 4;
+const STAGES = 6;
 function buildHouse(roofColor: THREE.Color) {
   const g = new THREE.Group();
   const roof = new THREE.MeshPhysicalMaterial({ color: roofColor, roughness: 0.35, clearcoat: 0.7 });
@@ -133,7 +133,7 @@ function buildHouse(roofColor: THREE.Color) {
     g.add(p);
     return p;
   };
-  const stages = [part(), part(), part(), part(), part()];
+  const stages = [part(), part(), part(), part(), part(), part(), part()];
 
   // 0: slab, doorstep, wooden frame
   mk(new THREE.BoxGeometry(2.0, 0.1, 1.7), M.trim, stages[0], 0, 0.05, 0);
@@ -149,17 +149,19 @@ function buildHouse(roofColor: THREE.Color) {
   const r = mk(new THREE.CylinderGeometry(0.95, 0.95, 2.25, 3), roof, stages[2], 0, 1.65, 0);
   r.rotation.z = Math.PI / 2;
   r.rotation.x = -Math.PI / 2;
-  // 3: door and windows
+  // 3: door
   mk(new THREE.BoxGeometry(0.42, 0.72, 0.06), M.door, stages[3], 0, 0.46, 0.81).castShadow = false;
-  for (const x of [-0.58, 0.58]) mk(new THREE.BoxGeometry(0.4, 0.34, 0.06), windowMat, stages[3], x, 0.72, 0.81).castShadow = false;
-  for (const x of [-0.96, 0.96]) mk(new THREE.BoxGeometry(0.06, 0.34, 0.4), windowMat, stages[3], x, 0.72, 0).castShadow = false;
-  // 4: chimney, flag, little fence: finished
-  mk(new THREE.BoxGeometry(0.22, 0.6, 0.22), M.trim, stages[4], 0.55, 2.05, -0.25);
-  mk(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 6), M.steel, stages[4], -1.25, 0.65, 0.95);
-  const flag = mk(new THREE.PlaneGeometry(0.55, 0.34), flagMat, stages[4], -0.97, 1.12, 0.95);
+  // 4: windows, lit by the agent's status
+  for (const x of [-0.58, 0.58]) mk(new THREE.BoxGeometry(0.4, 0.34, 0.06), windowMat, stages[4], x, 0.72, 0.81).castShadow = false;
+  for (const x of [-0.96, 0.96]) mk(new THREE.BoxGeometry(0.06, 0.34, 0.4), windowMat, stages[4], x, 0.72, 0).castShadow = false;
+  // 5: chimney + little fence
+  mk(new THREE.BoxGeometry(0.22, 0.6, 0.22), M.trim, stages[5], 0.55, 2.05, -0.25);
+  for (let k = 0; k < 7; k++) mk(new THREE.BoxGeometry(0.05, 0.3, 0.05), M.white, stages[5], -0.9 + k * 0.3, 0.15, 1.45);
+  mk(new THREE.BoxGeometry(1.9, 0.04, 0.04), M.white, stages[5], 0, 0.24, 1.45);
+  // 6: flag: finished
+  mk(new THREE.CylinderGeometry(0.03, 0.03, 1.3, 6), M.steel, stages[6], -1.25, 0.65, 0.95);
+  const flag = mk(new THREE.PlaneGeometry(0.55, 0.34), flagMat, stages[6], -0.97, 1.12, 0.95);
   flag.castShadow = false;
-  for (let k = 0; k < 7; k++) mk(new THREE.BoxGeometry(0.05, 0.3, 0.05), M.white, stages[4], -0.9 + k * 0.3, 0.15, 1.45);
-  mk(new THREE.BoxGeometry(1.9, 0.04, 0.04), M.white, stages[4], 0, 0.24, 1.45);
 
   const setStage = (n: number) => {
     stages.forEach((p, k) => {
@@ -453,8 +455,8 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       house.traverse((o) => (o.userData.agentId = a.id));
       pickables.push(house);
       on.add(house);
-      // a quiet agent with no task starts with a finished house; anyone mid-task starts from the frame
-      const startStage = a.current_task ? 1 : STAGES;
+      // every house starts as a foundation and frame; approvals build it up
+      const startStage = 0;
       houseKit.setStage(startStage);
       pod(on, at(-2.0, -0.6).x, at(-2.0, -0.6).z, i % 2 === 0);
 
@@ -665,21 +667,15 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
 
         // each approval (click, voice or rule) adds a stage; finishing a task completes the house;
         // a new task starts a new one
-        if (rig.prev === "waiting" && s === "working" && !/^Denied/i.test(a.last_action ?? "") && rig.planned < STAGES) {
+        // only approvals drive the house: each one adds the next stage, in order. A finished house stays
+        // finished; the approval after that starts a new one.
+        if (rig.prev === "waiting" && s === "working" && !/^Denied/i.test(a.last_action ?? "")) {
+          if (rig.planned >= STAGES) {
+            rig.queue.push("reset");
+            rig.planned = 0;
+          }
           rig.queue.push("up");
           rig.planned++;
-        }
-        if (a.current_task !== rig.task) {
-          if (rig.task && rig.planned < STAGES) {
-            rig.queue.push("complete");
-            rig.planned = STAGES;
-          }
-          if (a.current_task) {
-            rig.queue.push("reset");
-            rig.planned = 1;
-            rig.queue.push("up");
-          }
-          rig.task = a.current_task;
         }
         rig.prev = s;
         if (!rig.build && rig.queue.length) startJob(rig, t, rig.queue.shift()!);
