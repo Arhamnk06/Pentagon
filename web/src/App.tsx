@@ -1,4 +1,5 @@
 import { Desk } from "./components/Desk";
+import { OfficeScene } from "./components/OfficeScene";
 import { Feed } from "./components/Feed";
 import { RulesStrip } from "./components/RulesStrip";
 import { Toasts } from "./components/Toasts";
@@ -11,6 +12,14 @@ export default function App() {
   const { agents, feed, toasts, rules, connection, sound, setSound, dismissToast, actions } = useOffice();
   const now = useNow();
   const waiting = agents.filter((a) => a.pending_approval);
+  const view = new URLSearchParams(location.search).get("view") === "classic" || document.documentElement.dataset.theme === "dark" ? "classic" : "3d";
+  const classicDesks = (
+    <section className="desks">
+      {agents.map((a) => (
+        <Desk key={a.id} agent={a} now={now} actions={actions} />
+      ))}
+    </section>
+  );
 
   return (
     <div className="app">
@@ -43,17 +52,25 @@ export default function App() {
             )}
           </div>
         ) : (
+          view === "classic" ? (
           <section className="desks">
-            <div className="office-head">
-              <span className="office-head__eyebrow">Live office</span>
-              <h2>
-                They ask. <b>You answer.</b>
-              </h2>
-            </div>
-            {agents.map((a) => (
-              <Desk key={a.id} agent={a} now={now} actions={actions} />
-            ))}
-          </section>
+              <div className="office-head">
+                <span className="office-head__eyebrow">Live office</span>
+                <h2>
+                  They ask. <b>You answer.</b>
+                </h2>
+              </div>
+              {agents.map((a) => (
+                <Desk key={a.id} agent={a} now={now} actions={actions} />
+              ))}
+            </section>
+          ) : (
+            <OfficeScene
+              agents={agents}
+              renderCard={(a) => <Desk agent={a} now={now} actions={actions} floating />}
+              fallback={classicDesks}
+            />
+          )
         )}
         <Feed items={feed} />
       </main>
