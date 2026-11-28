@@ -15,6 +15,7 @@ export default function App() {
   const now = useNow();
   const preset = usePreset();
   const [previewHidden, setPreviewHidden] = useState(false);
+  const [approvingAll, setApprovingAll] = useState(false);
   const showPreview = hasPreview(preset?.preset);
   const waiting = agents.filter((a) => a.pending_approval);
   const view = new URLSearchParams(location.search).get("view") === "classic" || document.documentElement.dataset.theme === "dark" ? "classic" : "3d";
@@ -37,6 +38,24 @@ export default function App() {
             <span className="alert__dot" />
             <b>{joinNames(waiting.map((a) => a.name))}</b>
             {waiting.length === 1 ? " is" : " are"} waiting on you. Say “approve” or “deny, do this instead”.
+            {waiting.length > 1 && (
+              <button
+                className="alert__all"
+                disabled={approvingAll}
+                onClick={async () => {
+                  setApprovingAll(true);
+                  try {
+                    await actions.approveAll(waiting.map((a) => a.id));
+                  } catch {
+                    /* the ones that failed stay red and can be approved one by one */
+                  } finally {
+                    setApprovingAll(false);
+                  }
+                }}
+              >
+                {approvingAll ? "Approving…" : `Approve all (${waiting.length})`}
+              </button>
+            )}
           </>
         )}
       </div>

@@ -143,6 +143,13 @@ export function useOffice() {
   const actions = {
     approve: (id: string, note?: string) => apply(api.approve(id, note)),
     approveAlways: (id: string, note?: string) => apply(api.approve(id, note, true)),
+    /** Approve every pending request at once (one call per waiting agent). */
+    approveAll: async (ids: string[]) => {
+      const results = await Promise.allSettled(ids.map((id) => api.approve(id)));
+      for (const r of results) if (r.status === "fulfilled") upsert(r.value);
+      const failed = results.filter((r) => r.status === "rejected").length;
+      if (failed) throw new Error(`${failed} could not be approved`);
+    },
     removeRule: async (id: string) => setRules(await api.deleteRule(id)),
     deny: (id: string, note?: string) => apply(api.deny(id, note)),
     pause: (id: string) => apply(api.pause(id)),
