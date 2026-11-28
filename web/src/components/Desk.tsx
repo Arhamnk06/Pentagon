@@ -51,7 +51,7 @@ export function Desk({ agent, now, actions }: Props) {
 
   return (
     <article className={`desk desk--${agent.status}${budgetHit ? " desk--budget" : ""}`} style={{ "--hue": agentHue(agent.id) } as CSSProperties}>
-      {pending && <div className="desk__flag">Waiting on you</div>}
+      {budgetHit ? <div className="desk__flag desk__flag--budget">Out of budget</div> : pending && <div className="desk__flag">Waiting on you</div>}
 
       <header className="desk__head">
         <div className="avatar" aria-hidden>

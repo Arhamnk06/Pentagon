@@ -244,7 +244,7 @@ code { font-family: var(--mono); background: var(--panel-2); padding: 2px 6px; b
   line-height: 1.4;
   font-weight: 500;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -322,7 +322,8 @@ code { font-family: var(--mono); background: var(--panel-2); padding: 2px 6px; b
 .budget__fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--working), var(--budget)); transition: width 0.6s ease; }
 .budget--hit .budget__label { color: var(--budget); }
 .budget--hit .budget__fill { background: var(--budget); }
-.desk--budget { --status: var(--budget); opacity: 1; filter: none; border-color: var(--budget); }
+.desk__flag--budget { background: var(--budget); color: #1c1103; }
+.desk--budget { --status: var(--budget); animation: none; opacity: 1; filter: none; border-color: var(--budget); }
 .desk--budget .pill { background: var(--budget); color: #1c1103; border-color: var(--budget); }
 
 /* ---------- Rules strip ---------- */
