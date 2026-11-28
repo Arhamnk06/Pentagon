@@ -23,6 +23,9 @@ export function Desk({ agent, now, actions }: Props) {
 
   const pending = agent.pending_approval;
   const paused = agent.status === "paused";
+  const budget = agent.budget_usd ?? null;
+  const budgetHit = budget !== null && paused && agent.cost_usd >= budget;
+  const upNext = agent.queued_tasks ?? [];
 
   // Fresh request, fresh note box.
   useEffect(() => {
@@ -47,7 +50,7 @@ export function Desk({ agent, now, actions }: Props) {
   };
 
   return (
-    <article className={`desk desk--${agent.status}`} style={{ "--hue": agentHue(agent.id) } as CSSProperties}>
+    <article className={`desk desk--${agent.status}${budgetHit ? " desk--budget" : ""}`} style={{ "--hue": agentHue(agent.id) } as CSSProperties}>
       {pending && <div className="desk__flag">Waiting on you</div>}
 
       <header className="desk__head">
@@ -60,7 +63,7 @@ export function Desk({ agent, now, actions }: Props) {
           <p>{agent.role}</p>
         </div>
         <span className="pill">
-          {STATUS_LABEL[agent.status]}
+          {budgetHit ? "Budget hit" : STATUS_LABEL[agent.status]}
           {agent.status === "working" && <span className="typing" aria-hidden><i /><i /><i /></span>}
         </span>
       </header>
@@ -70,6 +73,11 @@ export function Desk({ agent, now, actions }: Props) {
         <p className={agent.current_task ? "desk__task" : "desk__task desk__task--none"} title={agent.current_task ?? undefined}>
           {agent.current_task ? plain(agent.current_task) : "No task. Free for work."}
         </p>
+        {upNext.length > 0 && (
+          <p className="desk__next" title={upNext.map(plain).join("\n")}>
+            <b>Up next{upNext.length > 1 ? ` (${upNext.length})` : ""}:</b> {plain(upNext[0])}
+          </p>
+        )}
       </section>
 
       {pending ? (
@@ -95,6 +103,9 @@ export function Desk({ agent, now, actions }: Props) {
               Deny
             </button>
           </div>
+          <button className="approval__always" disabled={busy} onClick={() => run(() => actions.approveAlways(agent.id, note))}>
+            Approve and always allow this
+          </button>
         </section>
       ) : (
         <section className="desk__block">
@@ -104,6 +115,20 @@ export function Desk({ agent, now, actions }: Props) {
       )}
 
       {error && <p className="desk__error">{error}</p>}
+
+      {budget !== null && (
+        <div className={budgetHit ? "budget budget--hit" : "budget"}>
+          <div className="budget__label">
+            <span>Budget</span>
+            <span className="mono">
+              {fmtCost(agent.cost_usd)} / {fmtCost(budget)}
+            </span>
+          </div>
+          <div className="budget__track">
+            <div className="budget__fill" style={{ width: `${Math.min(100, budget > 0 ? (agent.cost_usd / budget) * 100 : 100)}%` }} />
+          </div>
+        </div>
+      )}
 
       <footer className="desk__foot">
         <div className="stat">

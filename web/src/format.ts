@@ -8,6 +8,7 @@ export function fmtTokens(n: number): string {
 
 /** Haiku costs fractions of a cent, so show 4 decimals until it's worth a dollar. */
 export function fmtCost(n: number): string {
+  if (n > 0 && n < 0.01) return "$" + n.toFixed(5);
   return "$" + n.toFixed(n < 1 ? 4 : 2);
 }
 

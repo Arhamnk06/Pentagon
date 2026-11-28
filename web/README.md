@@ -23,6 +23,7 @@ Click anywhere once after opening the page so the browser allows the approval ch
 - `src/components/`: `TopBar` (totals, connection, **Reset demo**: `POST /demo/reset`, needs two clicks), `Desk`, `Feed`, `Toasts`.
 
 Against Nafay's live server: `PROXY_TARGET=https://bookish-space-fiesta-r4gj94wwpwrr35vwq-8787.app.github.dev npm run dev`. Hit **Reset demo** before every rehearsal and right before going on stage.
+- Rules, budgets and queued tasks (API.md, 1 PM): desks show **Up next** (`queued_tasks[0]`), a **budget bar** and an amber **Budget hit** state; waiting desks have **Approve and always allow this** (`always: true`); a **Rules strip** under the banner lists `GET /rules` with × to delete; green toast on `auto_approved`, amber toast + chime on `budget_hit`.
 - `src/styles.css`: all styling, plain CSS. Status colors: green working, slate idle, **red waiting**, grey paused (matches `mcp/DEMO.md`).
 
 Only uses what's in [../API.md](../API.md).

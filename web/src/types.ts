@@ -20,10 +20,25 @@ export interface Agent {
   pending_approval: PendingApproval | null;
   last_action: string | null;
   updated_at: string;
+  /** Spending cap; the agent auto-pauses at it. Optional so older servers still work. */
+  budget_usd?: number | null;
+  /** Tasks waiting for this agent, next first. */
+  queued_tasks?: string[];
+}
+
+export interface Rule {
+  id: string;
+  agent_id: string | null;
+  match: string;
+  created_at: string;
+  uses: number;
 }
 
 export type LiveMessage =
   | { type: "snapshot"; agents: Agent[] }
   | { type: "agent_update"; agent: Agent }
   | { type: "approval_requested"; agent_id: string; approval: PendingApproval }
-  | { type: "log"; agent_id: string; text: string; ts: string };
+  | { type: "log"; agent_id: string; text: string; ts: string }
+  | { type: "rules"; rules: Rule[] }
+  | { type: "auto_approved"; agent_id: string; action: string; rule: Rule }
+  | { type: "budget_hit"; agent_id: string; budget_usd: number; cost_usd: number };

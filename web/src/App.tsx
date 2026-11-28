@@ -1,5 +1,6 @@
 import { Desk } from "./components/Desk";
 import { Feed } from "./components/Feed";
+import { RulesStrip } from "./components/RulesStrip";
 import { Toasts } from "./components/Toasts";
 import { TopBar } from "./components/TopBar";
 import { SERVER_URL } from "./api";
@@ -7,7 +8,7 @@ import { joinNames, useNow } from "./format";
 import { useOffice } from "./useOffice";
 
 export default function App() {
-  const { agents, feed, toasts, connection, sound, setSound, dismissToast, actions } = useOffice();
+  const { agents, feed, toasts, rules, connection, sound, setSound, dismissToast, actions } = useOffice();
   const now = useNow();
   const waiting = agents.filter((a) => a.pending_approval);
 
@@ -24,6 +25,8 @@ export default function App() {
           </>
         )}
       </div>
+
+      <RulesStrip rules={rules} agents={agents} onRemove={(id) => void actions.removeRule(id).catch(() => {})} />
 
       <main className="floor">
         {agents.length === 0 ? (

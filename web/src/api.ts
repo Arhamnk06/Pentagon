@@ -1,4 +1,4 @@
-import type { Agent } from "./types";
+import type { Agent, Rule } from "./types";
 
 // Default: same-origin. Vite proxies /api/* and /live to the server (see vite.config.ts),
 // so the page never makes a cross-origin call. VITE_SERVER_URL talks to a server directly.
@@ -9,7 +9,7 @@ export const LIVE_URL = DIRECT
   ? DIRECT.replace(/^http/, "ws") + "/live"
   : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live`;
 
-async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+async function request<T>(method: "GET" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
   const res = await fetch(BASE + path, {
     method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
@@ -32,9 +32,12 @@ export interface Health {
 export const api = {
   health: () => request<Health>("GET", "/"),
   agents: () => request<Agent[]>("GET", "/agents"),
-  approve: (id: string, note?: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/approve`, withNote(note)),
+  approve: (id: string, note?: string, always = false) =>
+    request<Agent>("POST", `/agents/${encodeURIComponent(id)}/approve`, always ? { ...withNote(note), always: true } : withNote(note)),
   deny: (id: string, note?: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/deny`, withNote(note)),
   pause: (id: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/pause`, {}),
   resume: (id: string) => request<Agent>("POST", `/agents/${encodeURIComponent(id)}/resume`, {}),
   resetDemo: () => request<Agent[]>("POST", "/demo/reset", {}),
+  rules: () => request<Rule[]>("GET", "/rules"),
+  deleteRule: (id: string) => request<Rule[]>("DELETE", `/rules/${encodeURIComponent(id)}`),
 };
