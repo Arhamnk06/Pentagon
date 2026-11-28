@@ -1,0 +1,74 @@
+# Pentagon: voice control tower for AI agents
+
+Hackathon: **Terminal X26**, Sat Nov 28 2026. Building ends **4:00 PM Toronto time**.
+Challenge: build a web app that integrates **VoiceOS** (voice OS in the Mac notch). VoiceOS integrations are MCP servers plus a `voiceos.integration.json` manifest; every declared tool becomes voice-callable and its result shows as a notch card. Docs: https://docs.voiceos.com/integrations
+
+Rubric: Technical 30 · Impact 25 · Innovation 20 · Design 15 · Pitch 10.
+
+## The idea
+
+A voice control tower for **real** AI agents, shown as a virtual office.
+
+- 2–3 real agent loops (Claude API) run on the backend. Each tracks real tokens and real cost.
+- When an agent wants to do something risky (e.g. run a shell command), it **pauses** and puts a request in an approval queue.
+- A VoiceOS notch card pops up. The user says "approve" or "deny, do X instead". The agent continues with that answer.
+- The web app is an office: one desk per agent, showing status (working / idle / waiting / paused), current task, tokens and cost, all live.
+
+Demo story: "I'm managing three AI agents with my voice, without touching the keyboard."
+
+## Architecture
+
+```
+VoiceOS (Mac notch)
+   │  MCP tools
+   ▼
+/mcp  (MCP server) ──REST──▶  /server (Node/TS, port 8787)  ◀──REST + WebSocket──  /web (office UI)
+                              runs agent loops on Claude API
+```
+
+`/server` is the single source of truth. `/mcp` and `/web` never talk to each other, only to `/server`.
+**The contract between them is [API.md](./API.md).** Read it before writing any code that calls the server.
+
+## Roles and folders
+
+| Who | Owns | What |
+|---|---|---|
+| **Nafay** | `/server`, `API.md`, `/fixtures` | Express + WebSocket API, agent loops on the Claude API, approval queue, token/cost tracking |
+| **Afeef** | `/web` | Office UI: desks per agent, live status via `/live`, approve/deny buttons as a fallback to voice |
+| **Arham** | `/mcp` | VoiceOS MCP server + `voiceos.integration.json` (he has VoiceOS on his Mac), plus the demo script |
+
+Voice tools (Arham), in priority order:
+1. `approve_pending` (the key demo moment: approve or deny with a note)
+2. `office_status` (who's doing what)
+3. `agent_cost` (tokens and dollars, per agent or total)
+4. `pause_agent` / resume
+5. `assign_task` (cut this first if time runs short)
+
+## Rules for every Claude working in this repo
+
+1. **Stay in your owner's folder.** Don't edit another person's folder. If you need something from them, tell your human and they'll ask.
+2. **Changing the API?** Only Nafay edits `API.md` and `/fixtures`. Ask before relying on anything not in `API.md`.
+3. **Build against fake data until the real API is up.** `/web` and `/mcp` should run off `fixtures/agents.json` (or a tiny mock) with a flag/env var to switch to the real server (`SERVER_URL=http://localhost:8787`).
+4. **Own branch, merge often.** Work on a branch named after your area (`server`, `web`, `mcp`), merge to `main` at least every hour, small commits. Pull `main` before you start and before you merge.
+5. **Never commit secrets.** `ANTHROPIC_API_KEY` goes in `server/.env` (gitignored).
+6. **Demo over polish.** If something isn't on the demo path, skip it. Prefer working and boring to clever and broken.
+7. Keep READMEs in your folder current with how to run your part (one command if possible).
+
+## Stack defaults
+
+- Node 20+, TypeScript, npm. Each folder is its own package (no monorepo tooling).
+- `/server`: Express + `ws`, `@anthropic-ai/sdk`. Port **8787**. CORS open.
+- `/web`: Vite + React + TypeScript. Port **5173**.
+- `/mcp`: `@modelcontextprotocol/sdk` (TypeScript), calls `/server` over HTTP.
+- Agent model: `claude-opus-5-5` by default (env `AGENT_MODEL`). Pricing for cost: $4 / 1M input tokens, $20 / 1M output tokens.
+
+## Timeline (Toronto time)
+
+| Time | Milestone |
+|---|---|
+| 11:15 AM | Kickoff, this file is live |
+| **12:00 PM** | One MCP tool working in the notch (against fake data is fine) |
+| **2:00 PM** | Backend real: agents running, approvals working, `/live` broadcasting |
+| **3:15 PM** | UI done, everything wired to the real server. **Feature freeze.** |
+| 3:15–4:00 PM | Rehearse the demo, record a backup video, fix only demo-breaking bugs |
+| 4:00 PM | Building ends |

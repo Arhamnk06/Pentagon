@@ -1,0 +1,79 @@
+# API contract (`/server`)
+
+Base URL: `http://localhost:8787` (env `PORT`). JSON everywhere. CORS open. No auth.
+Owner: Nafay. Anyone building against it: use `fixtures/agents.json` until the server is up.
+
+## Agent object
+
+```ts
+type AgentStatus = "working" | "idle" | "waiting" | "paused";
+// working = calling Claude / running tools
+// idle    = no task
+// waiting = blocked on a pending approval
+// paused  = paused by the user
+
+interface Agent {
+  id: string;              // "atlas", stable, lowercase
+  name: string;            // "Atlas", what you say out loud
+  role: string;            // "Backend engineer"
+  status: AgentStatus;
+  current_task: string | null;
+  tokens_in: number;       // cumulative input tokens
+  tokens_out: number;      // cumulative output tokens
+  cost_usd: number;        // cumulative, e.g. 0.0412
+  pending_approval: PendingApproval | null;
+  last_action: string | null;   // short human line, e.g. "Read package.json"
+  updated_at: string;      // ISO timestamp
+}
+
+interface PendingApproval {
+  id: string;              // "apr_7"
+  action: string;          // "Run command: npm test"
+  reason: string;          // why the agent wants to do it
+  created_at: string;      // ISO timestamp
+}
+```
+
+`:id` in any route accepts the agent `id` **or** its `name`, case-insensitive (voice says "Atlas").
+
+## REST
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/agents` | | `Agent[]` |
+| GET | `/agents/:id` | | `Agent` |
+| GET | `/summary` | | `{ agents: number, working: number, waiting: number, tokens_in: number, tokens_out: number, cost_usd: number }` |
+| GET | `/approvals` | | `{ agent_id, agent_name, approval: PendingApproval }[]` (oldest first) |
+| POST | `/agents/:id/approve` | `{ note?: string }` | `Agent` (resumes; note is passed to the agent) |
+| POST | `/agents/:id/deny` | `{ note?: string }` | `Agent` (agent is told "denied" + note, e.g. "do X instead") |
+| POST | `/agents/:id/pause` | | `Agent` |
+| POST | `/agents/:id/resume` | | `Agent` |
+| POST | `/tasks` | `{ agent_id?: string, prompt: string }` | `Agent` (no `agent_id` = first idle agent) |
+
+Shortcut for voice: `POST /approvals/next/approve` and `POST /approvals/next/deny` (same body) act on the oldest pending approval, so "approve" works without naming an agent.
+
+Errors: `{ "error": "message" }` with 404 (unknown agent), 409 (nothing pending / wrong state), 400 (bad body).
+
+## WebSocket `/live`
+
+`ws://localhost:8787/live`. Server → client only. Every message is JSON with a `type`:
+
+```jsonc
+{ "type": "snapshot", "agents": [Agent, ...] }                     // sent once on connect
+{ "type": "agent_update", "agent": Agent }                          // any change to one agent
+{ "type": "approval_requested", "agent_id": "atlas", "approval": PendingApproval }
+{ "type": "log", "agent_id": "atlas", "text": "Ran npm test: 12 passed", "ts": "ISO" }
+```
+
+Clients should just replace the agent by `id` on `agent_update`. `approval_requested` and `log` are for toasts / an activity feed.
+
+## Example fixture
+
+See [`fixtures/agents.json`](./fixtures/agents.json): three agents, one working, one waiting on an approval, one idle.
+
+## Agent loop notes (server internals, for Nafay)
+
+- Manual tool-use loop on the Messages API (`@anthropic-ai/sdk`), so the server can pause before a risky tool runs.
+- Tools that need approval (e.g. `run_command`, `write_file`) put a `PendingApproval` on the agent, set status `waiting`, and the loop awaits a promise resolved by `/approve` or `/deny`.
+- After each response add `usage.input_tokens` / `usage.output_tokens`; `cost_usd = in/1e6*4 + out/1e6*20` for `claude-opus-5-5`.
+- Run commands in a sandboxed scratch dir with a whitelist. This is a demo, keep it safe.
