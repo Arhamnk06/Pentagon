@@ -158,17 +158,19 @@ app.post("/demo/reset", (req, res) => {
 // "/site" without the slash would load the page but break its relative style.css/app.js links.
 app.use("/site", (req, res, next) => (req.originalUrl === "/site" ? res.redirect(301, "/site/") : next()));
 // The page refreshes itself when an agent saves a file, so nobody touches the keyboard during the demo.
-const AUTO_RELOAD = `<script>(()=>{let v;setInterval(async()=>{try{const n=await (await fetch("/site-version",{cache:"no-store"})).text();if(v&&n!==v)location.reload();v=n}catch{}},1000)})()</script>`;
-app.get("/site-version", (_req, res) => {
+// The version the page was served at is baked in, so a save that lands before the first poll still triggers a reload.
+const siteVersion = () => {
   let v = 0;
   try { for (const f of readdirSync(SITE_DIR)) v = Math.max(v, statSync(path.join(SITE_DIR, f)).mtimeMs); } catch {}
-  res.set("Cache-Control", "no-store").type("text").send(String(v));
-});
+  return String(v);
+};
+const autoReload = () => `<script>(()=>{let v=${JSON.stringify(siteVersion())};setInterval(async()=>{try{const n=await (await fetch("/site-version",{cache:"no-store"})).text();if(n!==v)location.reload()}catch{}},1000)})()</script>`;
+app.get("/site-version", (_req, res) => res.set("Cache-Control", "no-store").type("text").send(siteVersion()));
 app.get(["/site/", "/site/index.html"], (_req, res, next) => {
   const file = path.join(SITE_DIR, "index.html");
   if (!existsSync(file)) return next();
   const html = readFileSync(file, "utf8");
-  res.set("Cache-Control", "no-store").type("html").send(/<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${AUTO_RELOAD}</body>`) : html + AUTO_RELOAD);
+  res.set("Cache-Control", "no-store").type("html").send(/<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${autoReload()}</body>`) : html + autoReload());
 });
 app.use("/site", express.static(SITE_DIR, { etag: false, lastModified: false, setHeaders: (r) => r.setHeader("Cache-Control", "no-store") }));
 // Agents sometimes link "/style.css" or "/app.js" (absolute). Serve those from the site too.

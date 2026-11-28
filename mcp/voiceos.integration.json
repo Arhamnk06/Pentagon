@@ -31,7 +31,8 @@
       "Nova",
       "Pixel",
       "approve",
-      "deny"
+      "deny",
+      "escape room"
     ]
   },
   "tools": [
@@ -211,7 +212,7 @@
     {
       "name": "assign_task",
       "title": "Give an agent a task",
-      "description": "Give a new task to an AI agent in the Pentagon office, e.g. 'Atlas, add a logout function'. An idle agent starts now; a busy one gets it as its next task. Leave agent empty for the first idle agent.",
+      "description": "Give one small extra task to one AI agent in the Pentagon office, e.g. 'Atlas, add a hint button'. An idle agent starts now; a busy one gets it as its next task. Not for starting a whole new project: 'make an escape room' or 'build a website' use reset_demo instead.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -383,7 +384,7 @@
     {
       "name": "reset_demo",
       "title": "Reset the demo",
-      "description": "Reset the Pentagon office demo and start the agents fresh (zeroes cost, clears rules, budgets and queues). Use when the user says reset the demo or start over, or asks the agents to build a website: then set preset 'site' and theme to what the site is for, e.g. 'a bakery called Crumbs'. Preset 'signup' is the coding demo. Leave both empty to restart whatever demo is running.",
+      "description": "Start a team build in the Pentagon office: all the agents restart and build one project together while asking you for approvals. Use when the user says make, build or start an escape room, a website, a game or a site for something, or says reset the demo or start over. For an escape room set preset 'escape' (theme optional, e.g. 'a pirate ship escape room'). For a website set preset 'site' and theme to what it is for, e.g. 'a bakery called Crumbs'. Leave both empty to restart whatever is running.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -391,13 +392,14 @@
             "type": "string",
             "enum": [
               "signup",
-              "site"
+              "site",
+              "escape"
             ],
-            "description": "'site' = all agents build one website together; 'signup' = coding demo. Empty = keep current"
+            "description": "'escape' = agents build a playable escape room; 'site' = a website; 'signup' = coding demo. Empty = keep current"
           },
           "theme": {
             "type": "string",
-            "description": "With preset site: what the website is for, e.g. 'a bakery called Crumbs'"
+            "description": "What to build it for, e.g. 'a bakery called Crumbs' or 'a pirate ship escape room'"
           }
         }
       },

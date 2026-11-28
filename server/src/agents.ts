@@ -53,20 +53,11 @@ const escapeTasks = (theme: string): Record<string, string[]> => ({
 - <main class="game">, a single centered card that holds everything:
 - <header class="game-header">: an <h1> with the room's name, a one-sentence <p class="story"> (you're locked in, open 3 locks to escape), and <div id="progress" class="progress">0 / 3 unlocked</div>.
 - <div class="lock-row"> with 3 <div class="lock"> elements, id="lock-1", id="lock-2", id="lock-3". Each lock contains <span class="lock-icon">🔒</span><span class="lock-label">Lock 1</span> (2, 3).
-- <ol class="clues"> with 3 short one-line clues, one per lock, that lead to these codes: lock 1 = 714 (e.g. a clock stopped at 7:14), lock 2 = 305 (e.g. 3 books, 0 candles, 5 keys: count in that order), lock 3 = 926 (e.g. a portrait dated 1926, last three digits).
+${theme === DEFAULT_ROOM ? `- Use exactly this text: <title>The Locked Study</title>, <h1>The Locked Study</h1>, and the story "You're locked in a dusty Victorian study. Open all 3 locks to escape."
+- <ol class="clues"> with exactly these 3 clues: "The mantel clock has stopped at 7:14.", "Three books, no candles, five keys: count them in that order.", "The portrait is dated 1926. Use the last three digits."` : `- <ol class="clues"> with 3 short one-line clues, one per lock, that lead to these codes: lock 1 = 714 (e.g. a clock stopped at 7:14), lock 2 = 305 (e.g. 3 books, 0 candles, 5 keys: count in that order), lock 3 = 926 (e.g. a portrait dated 1926, last three digits).`}
 - <form class="console" id="code-form"> with <input id="code-input" placeholder="Enter a 3-digit code" autocomplete="off" inputmode="numeric"> and <button id="code-submit" type="submit">Unlock</button>, then <div id="message" aria-live="polite"></div>.
 Link the stylesheet with exactly <link rel="stylesheet" href="style.css"> in the head and the script with exactly <script src="app.js"></script> at the end of the body (relative paths, no leading slash).`,
-    `Write style.css for index.html: a clean, modern web-app look with a game feel, for ${theme}. Keep it simple and polished:
-- CSS variables: dark background (#0f1115) with a subtle radial gradient, card surface (#181b22), text (#e8eaf0), muted text (#9aa3b2), accent (#f5b942), success green (#34d399), error red (#f87171).
-- System font stack (Inter, -apple-system, Segoe UI, Roboto, sans-serif). body: full viewport height, flex-centered.
-- .game: one card, max-width 560px, width 100%, padding 32px, border-radius 20px, 1px border rgba(255,255,255,.08), big soft shadow.
-- h1 about 2rem, bold; .story muted; .progress a small pill badge (accent text, accent border at low opacity).
-- .lock-row: 3 equal squares in a grid with a gap. .lock: rounded 16px, surface slightly lighter than the card, border, centered column, .lock-icon 2.5rem, .lock-label small muted uppercase, transition. .lock.open: green border, green glow box-shadow, scale(1.05), label green.
-- .clues: compact numbered list, muted, small.
-- .console: input and button in one row (input flexes). Input: dark, rounded 12px, 48px tall, accent focus ring. Button: accent background, dark text, bold, rounded 12px, hover brighter, active pressed.
-- #message: min-height 1.5em, centered, bold; class "error" makes it red, class "success" green.
-- body.escaped .game: green border and green glow; body.escaped #message: big (2rem) green text with a short pop animation (@keyframes).
-Make sure it looks great on a laptop screen and fine on a phone.`,
+    `style.css is already written (the team's fixed house style, so the game looks the same every time). Read style.css and index.html, and check that index.html uses exactly the classes and ids style.css styles (.game, .game-header, .story, .progress, .lock-row, .lock, .lock-icon, .lock-label, .clues, .console, #code-input, #code-submit, #message). If something in index.html doesn't match, fix index.html. Do not rewrite or delete style.css.`,
   ],
   atlas: [
     `Write app.js for the escape room game (plain JavaScript, no libraries). The codes, in order: lock 1 = "714", lock 2 = "305", lock 3 = "926". On submit of the form #code-form (prevent the page reload): if the trimmed value of #code-input opens the next locked lock, add the class "open" to that lock (#lock-1, #lock-2, #lock-3), set its .lock-icon text to "🔓" and its .lock-label to "Unlocked", update #progress to "N / 3 unlocked", and show a short success line in #message with class "success"; otherwise show "Wrong code, try again." in #message with class "error". Clear the input and keep focus on it after each try. When all 3 locks are open, add the class "escaped" to document.body and show "You escaped! 🎉" in #message. Pixel is writing index.html at the same time, so read it first if it exists.`,

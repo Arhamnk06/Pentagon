@@ -1,0 +1,248 @@
+/* The Locked Study: fixed antique house style, so every run looks the same. Pixel builds index.html against it. */
+@import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap");
+
+:root {
+  --wood: #1b0f08;
+  --wood-2: #2a170c;
+  --parchment: #ead9b4;
+  --parchment-2: #dcc79a;
+  --ink: #3a2414;
+  --ink-soft: #6b4a2b;
+  --gold: #c9a24a;
+  --gold-hi: #f3d98b;
+  --gold-lo: #7a5a1e;
+  --ok: #2f6b3a;
+  --err: #8b1e1e;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  color: var(--ink);
+  font-family: "EB Garamond", Garamond, Georgia, serif;
+  /* candlelight over a dark mahogany wall with a faint grain */
+  background:
+    radial-gradient(ellipse 60% 45% at 50% 38%, rgba(255, 190, 90, 0.18), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.75)),
+    repeating-linear-gradient(92deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 9px),
+    linear-gradient(180deg, var(--wood-2), var(--wood));
+}
+
+/* parchment card in a double gold frame */
+.game {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  padding: 40px 40px 34px;
+  border-radius: 6px;
+  background:
+    radial-gradient(ellipse 90% 70% at 50% 40%, rgba(255, 250, 235, 0.55), transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, transparent 60%, rgba(120, 80, 30, 0.35)),
+    linear-gradient(160deg, var(--parchment), var(--parchment-2));
+  border: 2px solid var(--gold);
+  box-shadow:
+    0 0 0 6px var(--wood),
+    0 0 0 8px var(--gold-lo),
+    0 0 0 9px var(--gold),
+    0 40px 90px -20px rgba(0, 0, 0, 0.85),
+    inset 0 0 60px rgba(120, 80, 30, 0.25);
+  transition: box-shadow 0.6s, border-color 0.6s;
+}
+.game::before,
+.game::after {
+  content: "❦";
+  position: absolute;
+  top: 10px;
+  font-size: 22px;
+  color: var(--gold-lo);
+  opacity: 0.8;
+}
+.game::before { left: 14px; }
+.game::after { right: 14px; transform: scaleX(-1); }
+
+.game-header { text-align: center; }
+.game-header h1 {
+  margin: 0 0 6px;
+  font-family: Cinzel, "Trajan Pro", Georgia, serif;
+  font-weight: 900;
+  font-size: 2.3rem;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  text-shadow: 0 1px 0 rgba(255, 245, 220, 0.8);
+}
+.game-header h1::after {
+  content: "";
+  display: block;
+  width: 140px;
+  height: 2px;
+  margin: 10px auto 0;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+.story { margin: 10px 0 14px; font-size: 1.15rem; font-style: italic; color: var(--ink-soft); line-height: 1.45; }
+.progress {
+  display: inline-block;
+  padding: 5px 16px;
+  border-radius: 999px;
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #2b1a07;
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold) 55%, var(--gold-lo));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 2px 6px rgba(60, 35, 10, 0.4);
+}
+
+/* brass lock plates */
+.lock-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 26px 0 22px; }
+.lock {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 10px;
+  background:
+    radial-gradient(ellipse 70% 50% at 35% 25%, rgba(255, 240, 190, 0.55), transparent 60%),
+    linear-gradient(160deg, #b38a3a, #8a6424 55%, #5e4215);
+  border: 1px solid #4a3310;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 235, 170, 0.45),
+    inset 0 -3px 8px rgba(40, 20, 0, 0.45),
+    0 6px 14px rgba(40, 20, 0, 0.45);
+  transition: transform 0.35s, box-shadow 0.35s, filter 0.35s;
+}
+.lock-icon { font-size: 2.6rem; line-height: 1; filter: sepia(0.6) saturate(1.3) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.45)); }
+.lock-label {
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #2b1a07;
+  text-shadow: 0 1px 0 rgba(255, 230, 160, 0.6);
+}
+.lock.open {
+  transform: translateY(-3px) scale(1.04);
+  filter: brightness(1.15);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 245, 200, 0.7),
+    0 0 0 2px var(--gold-hi),
+    0 0 30px rgba(243, 217, 139, 0.75),
+    0 10px 20px rgba(40, 20, 0, 0.5);
+}
+.lock.open .lock-label { color: #1a0f04; text-shadow: 0 1px 0 rgba(255, 245, 200, 0.9); }
+
+/* clues as an ink list */
+.clues {
+  margin: 0 0 22px;
+  padding: 14px 18px 14px 44px;
+  list-style: upper-roman;
+  font-size: 1.08rem;
+  line-height: 1.6;
+  color: var(--ink);
+  border-top: 1px solid rgba(122, 90, 30, 0.45);
+  border-bottom: 1px solid rgba(122, 90, 30, 0.45);
+}
+.clues li::marker { font-family: Cinzel, Georgia, serif; color: var(--gold-lo); font-weight: 700; }
+
+/* code box like a ledger line, brass button */
+.console { display: flex; gap: 12px; align-items: stretch; }
+#code-input {
+  flex: 1;
+  height: 52px;
+  padding: 0 14px;
+  border: none;
+  border-bottom: 2px solid var(--ink-soft);
+  border-radius: 4px 4px 0 0;
+  background: rgba(255, 250, 235, 0.45);
+  color: var(--ink);
+  font-family: Cinzel, Georgia, serif;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+#code-input::placeholder { font-family: "EB Garamond", Georgia, serif; font-style: italic; font-weight: 400; letter-spacing: 0.02em; font-size: 1.05rem; color: rgba(107, 74, 43, 0.7); }
+#code-input:focus { outline: none; border-bottom-color: var(--gold-lo); background: rgba(255, 250, 235, 0.7); box-shadow: 0 6px 16px -10px var(--gold-lo); }
+#code-submit {
+  padding: 0 26px;
+  border: 1px solid #4a3310;
+  border-radius: 6px;
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 900;
+  font-size: 1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #2b1a07;
+  text-shadow: 0 1px 0 rgba(255, 240, 190, 0.7);
+  background: linear-gradient(180deg, var(--gold-hi), var(--gold) 50%, var(--gold-lo));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 4px 10px rgba(40, 20, 0, 0.45);
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.1s;
+}
+#code-submit:hover { filter: brightness(1.08); }
+#code-submit:active { transform: translateY(1px); box-shadow: inset 0 2px 6px rgba(40, 20, 0, 0.5); }
+
+#message { min-height: 1.6em; margin-top: 18px; text-align: center; font-size: 1.15rem; font-style: italic; font-weight: 600; }
+#message.error { color: var(--err); }
+#message.success { color: var(--ok); }
+
+/* escaped: the frame turns to shimmering gold */
+body.escaped .game {
+  box-shadow:
+    0 0 0 6px var(--wood),
+    0 0 0 8px var(--gold),
+    0 0 0 10px var(--gold-hi),
+    0 0 80px rgba(243, 217, 139, 0.55),
+    0 40px 90px -20px rgba(0, 0, 0, 0.85),
+    inset 0 0 60px rgba(201, 162, 74, 0.35);
+  animation: shimmer 2.4s ease-in-out infinite;
+}
+body.escaped #message {
+  font-family: Cinzel, Georgia, serif;
+  font-style: normal;
+  font-weight: 900;
+  font-size: 2.1rem;
+  letter-spacing: 0.06em;
+  background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi), var(--gold), var(--gold-hi), var(--gold-lo));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1), sheen 2.4s linear infinite;
+}
+@keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+@keyframes sheen { to { background-position: -200% 0; } }
+@keyframes shimmer { 50% { filter: brightness(1.06); } }
+@media (max-width: 480px) {
+  .game { padding: 30px 22px 26px; }
+  .game-header h1 { font-size: 1.8rem; }
+  .lock-icon { font-size: 2rem; }
+}
+
+/* Extras kept from the team's polish pass, in the antique palette: wrong-code shake, and any button
+   the agents add later (e.g. a hint button) styled as a brass-edged parchment button. */
+#message.error { animation: shake 0.35s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.game button:not(#code-submit) {
+  margin-top: 12px;
+  width: 100%;
+  height: 42px;
+  border-radius: 6px;
+  cursor: pointer;
+  background: rgba(255, 250, 235, 0.35);
+  color: var(--ink);
+  border: 1px dashed var(--gold-lo);
+  font-family: Cinzel, Georgia, serif;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.game button:not(#code-submit):hover { background: rgba(243, 217, 139, 0.35); }
+.hint, #hint { margin-top: 10px; text-align: center; color: var(--ink-soft); font-style: italic; font-size: 1rem; }
