@@ -440,7 +440,8 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       const a = urnd() * Math.PI * 2;
       const d = urnd() * islandR * 0.7;
       const s2 = 1 + urnd() * 2.4;
-      const chunk = mk(G.rock, urnd() < 0.5 ? M.cliff : M.cliffDark, island, Math.cos(a) * d, -1.2 - urnd() * islandR * 0.5, Math.sin(a) * d);
+      // keep the whole chunk under the island: its top must stay below the grass
+      const chunk = mk(G.rock, urnd() < 0.5 ? M.cliff : M.cliffDark, island, Math.cos(a) * d, -1.0 - s2 * 1.6 - urnd() * islandR * 0.4, Math.sin(a) * d);
       chunk.scale.set(s2, s2 * 1.6, s2);
       chunk.rotation.set(urnd(), urnd() * 3, urnd());
     }
