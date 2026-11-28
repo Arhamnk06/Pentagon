@@ -1,10 +1,16 @@
 import type { Agent } from "./types";
 
-export const SERVER_URL = (import.meta.env.VITE_SERVER_URL || "http://localhost:8787").replace(/\/+$/, "");
-export const LIVE_URL = SERVER_URL.replace(/^http/, "ws") + "/live";
+// Default: same-origin. Vite proxies /api/* and /live to the server (see vite.config.ts),
+// so the page never makes a cross-origin call. VITE_SERVER_URL talks to a server directly.
+const DIRECT = (import.meta.env.VITE_SERVER_URL || "").replace(/\/+$/, "");
+const BASE = DIRECT || "/api";
+export const SERVER_URL = DIRECT || "http://localhost:8787 (via the Vite proxy)";
+export const LIVE_URL = DIRECT
+  ? DIRECT.replace(/^http/, "ws") + "/live"
+  : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live`;
 
 async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
-  const res = await fetch(SERVER_URL + path, {
+  const res = await fetch(BASE + path, {
     method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),

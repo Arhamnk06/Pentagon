@@ -1,7 +1,17 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+// Where /server runs. The page calls /api/* and /live on its own origin and Vite forwards them,
+// so there are no cross-origin requests to get blocked.
+const target = process.env.PROXY_TARGET || "http://localhost:8787";
+
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    proxy: {
+      "/api": { target, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, "") },
+      "/live": { target: target.replace(/^http/, "ws"), ws: true },
+    },
+  },
 });

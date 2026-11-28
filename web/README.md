@@ -13,7 +13,7 @@ npm run dev          # http://localhost:5173
 ```
 
 The server runs in mock mode until it has an API key, so the office is live right away either way.
-Server somewhere else (another laptop)? `cp .env.example .env.local` and set `VITE_SERVER_URL`. Default is `http://localhost:8787`.
+The page only calls its own origin (`/api/*`, `/live`); Vite forwards them to `http://localhost:8787`, so no CORS or blocked cross-origin calls. Server on another laptop? `PROXY_TARGET=http://<ip>:8787 npm run dev`.
 Click anywhere once after opening the page so the browser allows the approval chime.
 
 ## How it works
