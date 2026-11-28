@@ -319,7 +319,7 @@ server.registerTool(
   {
     title: "Reset the demo",
     description:
-      "Start a team build in the Pentagon office: all three agents restart and build one project together while asking you for approvals. Use when the user says make, build or start an escape room, a website, a game or a site for something, or says reset the demo or start over. For an escape room set preset 'escape' (theme optional, e.g. 'a pirate ship escape room'). For a website set preset 'site' and theme to what it is for, e.g. 'a bakery called Crumbs'. Leave both empty to restart whatever is running.",
+      "Start a team build in the Pentagon office: all the agents restart and build one project together while asking you for approvals. Use when the user says make, build or start an escape room, a website, a game or a site for something, or says reset the demo or start over. For an escape room set preset 'escape' (theme optional, e.g. 'a pirate ship escape room'). For a website set preset 'site' and theme to what it is for, e.g. 'a bakery called Crumbs'. Leave both empty to restart whatever is running.",
     inputSchema: {
       preset: z.enum(["signup", "site", "escape"]).optional().describe("'escape' = agents build a playable escape room; 'site' = a website; 'signup' = coding demo. Empty = keep current"),
       theme: z.string().optional().describe("What to build it for, e.g. 'a bakery called Crumbs' or 'a pirate ship escape room'"),
