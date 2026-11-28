@@ -43,21 +43,54 @@ app.get("/approvals", (_req, res) =>
   ),
 );
 
+// `always: true` on approve also creates a rule for this exact action (this agent only, or any agent with `for_all: true`).
+const approveOrDeny = (decision: "approve" | "deny", agentId: string, req: Request) => {
+  const a = store.agents.get(agentId)!;
+  const action = a.pending_approval?.action;
+  if (decision === "approve" && req.body?.always === true && action) store.addRule(action, req.body?.for_all === true ? null : a.id);
+  store.resolveApproval(a.id, { decision, note: note(req) });
+};
+
 for (const decision of ["approve", "deny"] as const) {
   app.post(`/agents/:id/${decision}`, (req, res) => {
     const a = agentOr404(req, res);
     if (!a) return;
-    if (!store.resolveApproval(a.id, { decision, note: note(req) }))
-      return res.status(409).json({ error: `${a.name} has nothing waiting for approval` });
+    if (!a.pending_approval) return res.status(409).json({ error: `${a.name} has nothing waiting for approval` });
+    approveOrDeny(decision, a.id, req);
     res.json(store.agents.get(a.id));
   });
   app.post(`/approvals/next/${decision}`, (req, res) => {
     const a = store.oldestPending();
     if (!a) return res.status(409).json({ error: "Nothing is waiting for approval" });
-    store.resolveApproval(a.id, { decision, note: note(req) });
+    approveOrDeny(decision, a.id, req);
     res.json(store.agents.get(a.id));
   });
 }
+
+// "Always allow" rules.
+app.get("/rules", (_req, res) => res.json(store.rules));
+app.post("/rules", (req, res) => {
+  const match = typeof req.body?.match === "string" ? req.body.match.trim() : "";
+  if (!match) return res.status(400).json({ error: 'match is required, e.g. "npm test"' });
+  let agentId: string | null = null;
+  if (req.body.agent_id) {
+    const a = store.find(String(req.body.agent_id));
+    if (!a) return res.status(404).json({ error: `No agent called "${req.body.agent_id}"` });
+    agentId = a.id;
+  }
+  const rule = store.addRule(match, agentId);
+  // Also release anything already waiting that this rule covers.
+  for (const a of store.list())
+    if (a.pending_approval && (!agentId || a.id === agentId) && a.pending_approval.action.toLowerCase().includes(match.toLowerCase())) {
+      rule.uses++;
+      store.resolveApproval(a.id, { decision: "approve", note: "auto-approved by your new rule" });
+    }
+  res.json(rule);
+});
+app.delete("/rules/:id", (req, res) => {
+  if (!store.removeRule(String(req.params.id))) return res.status(404).json({ error: "No such rule" });
+  res.json(store.rules);
+});
 
 app.post("/agents/:id/pause", (req, res) => {
   const a = agentOr404(req, res);
@@ -87,6 +120,7 @@ app.post("/tasks", (req, res) => {
 
 // Demo helper: stop all agents, restore their projects, zero the counters, start the demo tasks again.
 app.post("/demo/reset", (_req, res) => {
+  store.clearRules();
   if (MOCK) resetMock();
   else resetAgents();
   res.json(store.list());
@@ -94,7 +128,10 @@ app.post("/demo/reset", (_req, res) => {
 
 const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/live" });
-wss.on("connection", (ws) => ws.send(JSON.stringify({ type: "snapshot", agents: store.list() } satisfies LiveMessage)));
+wss.on("connection", (ws) => {
+  ws.send(JSON.stringify({ type: "snapshot", agents: store.list() } satisfies LiveMessage));
+  ws.send(JSON.stringify({ type: "rules", rules: store.rules } satisfies LiveMessage));
+});
 store.on("live", (msg: LiveMessage) => {
   const data = JSON.stringify(msg);
   for (const c of wss.clients) if (c.readyState === WebSocket.OPEN) c.send(data);

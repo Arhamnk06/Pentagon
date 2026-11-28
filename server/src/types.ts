@@ -24,8 +24,19 @@ export interface Agent {
 
 export type Decision = { decision: "approve" | "deny"; note?: string };
 
+/** "Always allow": future approvals whose action contains `match` (case-insensitive) are auto-approved. */
+export interface Rule {
+  id: string;
+  agent_id: string | null; // null = any agent
+  match: string; // e.g. "Run command: npm test"
+  created_at: string;
+  uses: number;
+}
+
 export type LiveMessage =
   | { type: "snapshot"; agents: Agent[] }
   | { type: "agent_update"; agent: Agent }
   | { type: "approval_requested"; agent_id: string; approval: PendingApproval }
-  | { type: "log"; agent_id: string; text: string; ts: string };
+  | { type: "log"; agent_id: string; text: string; ts: string }
+  | { type: "rules"; rules: Rule[] }
+  | { type: "auto_approved"; agent_id: string; action: string; rule: Rule };

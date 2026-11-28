@@ -45,12 +45,17 @@ interface PendingApproval {
 | GET | `/agents/:id` | | `Agent` |
 | GET | `/summary` | | `{ agents: number, working: number, waiting: number, tokens_in: number, tokens_out: number, cost_usd: number }` |
 | GET | `/approvals` | | `{ agent_id, agent_name, approval: PendingApproval }[]` (oldest first) |
-| POST | `/agents/:id/approve` | `{ note?: string }` | `Agent` (resumes; note is passed to the agent) |
+| POST | `/agents/:id/approve` | `{ note?: string, always?: boolean, for_all?: boolean }` | `Agent` (resumes; note is passed to the agent). `always: true` also creates a rule for this exact action, for this agent (or every agent with `for_all`). |
 | POST | `/agents/:id/deny` | `{ note?: string }` | `Agent` (agent is told "denied" + note, e.g. "do X instead") |
 | POST | `/agents/:id/pause` | | `Agent` |
 | POST | `/agents/:id/resume` | | `Agent` |
 | POST | `/tasks` | `{ agent_id?: string, prompt: string }` | `Agent` (no `agent_id` = first idle agent) |
+| GET | `/rules` | | `Rule[]`, the "always allow" rules |
+| POST | `/rules` | `{ match: string, agent_id?: string }` | `Rule`. Future approvals whose action contains `match` (case-insensitive) are auto-approved, for that agent or any agent. Also releases anything already waiting that matches. |
+| DELETE | `/rules/:id` | | `Rule[]` |
 | POST | `/demo/reset` | | `Agent[]`: stops every agent, restores their projects, zeroes tokens/cost, restarts the demo tasks. Use before each rehearsal. |
+
+`Rule` = `{ id: "rule_1", agent_id: string | null, match: string, created_at: string, uses: number }`. `/demo/reset` clears all rules.
 
 Shortcut for voice: `POST /approvals/next/approve` and `POST /approvals/next/deny` (same body) act on the oldest pending approval, so "approve" works without naming an agent.
 
@@ -65,6 +70,8 @@ Errors: `{ "error": "message" }` with 404 (unknown agent), 409 (nothing pending 
 { "type": "agent_update", "agent": Agent }                          // any change to one agent
 { "type": "approval_requested", "agent_id": "atlas", "approval": PendingApproval }
 { "type": "log", "agent_id": "atlas", "text": "Ran npm test: 12 passed", "ts": "ISO" }
+{ "type": "rules", "rules": [Rule, ...] }                           // on connect and whenever rules change
+{ "type": "auto_approved", "agent_id": "nova", "action": "Run command: npm test", "rule": Rule }
 ```
 
 Clients should just replace the agent by `id` on `agent_update`. `approval_requested` and `log` are for toasts / an activity feed.

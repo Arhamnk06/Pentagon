@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Agent, Decision, LiveMessage, PendingApproval } from "./types.js";
+import type { Agent, Decision, LiveMessage, PendingApproval, Rule } from "./types.js";
 
 // $ per 1M tokens, picked from AGENT_MODEL (override with PRICE_IN / PRICE_OUT).
 const PRICES: Record<string, [number, number]> = {
@@ -24,6 +24,8 @@ class Store extends EventEmitter {
   private approvalSeq = 100; // fixture uses low ids
   /** Bumped by reset; running loops compare against it and quit when it changes. */
   epoch = 0;
+  rules: Rule[] = [];
+  private ruleSeq = 1;
 
   load() {
     const list: Agent[] = JSON.parse(readFileSync(fixturePath, "utf8"));
@@ -66,8 +68,40 @@ class Store extends EventEmitter {
     return this.update(id, { tokens_in: tIn, tokens_out: tOut, cost_usd: cost });
   }
 
-  /** Agent loops call this and await the human's answer. */
+  addRule(match: string, agentId: string | null): Rule {
+    const rule: Rule = { id: `rule_${this.ruleSeq++}`, agent_id: agentId, match: match.trim(), created_at: now(), uses: 0 };
+    this.rules.push(rule);
+    this.emitLive({ type: "rules", rules: this.rules });
+    return rule;
+  }
+
+  removeRule(id: string): boolean {
+    const before = this.rules.length;
+    this.rules = this.rules.filter((r) => r.id !== id);
+    if (this.rules.length !== before) this.emitLive({ type: "rules", rules: this.rules });
+    return this.rules.length !== before;
+  }
+
+  clearRules() {
+    this.rules = [];
+    this.emitLive({ type: "rules", rules: this.rules });
+  }
+
+  private matchingRule(agentId: string, action: string) {
+    const a = action.toLowerCase();
+    return this.rules.find((r) => (!r.agent_id || r.agent_id === agentId) && a.includes(r.match.toLowerCase()));
+  }
+
+  /** Agent loops call this and await the human's answer. Matching "always allow" rules answer at once. */
   requestApproval(id: string, action: string, reason: string): Promise<Decision> {
+    const rule = this.matchingRule(id, action);
+    if (rule) {
+      rule.uses++;
+      this.log(id, `Auto-approved by rule: ${action}`);
+      this.emitLive({ type: "auto_approved", agent_id: id, action, rule });
+      this.emitLive({ type: "rules", rules: this.rules });
+      return Promise.resolve({ decision: "approve" });
+    }
     const approval: PendingApproval = { id: `apr_${this.approvalSeq++}`, action, reason, created_at: now() };
     this.update(id, { status: "waiting", pending_approval: approval });
     this.emitLive({ type: "approval_requested", agent_id: id, approval });

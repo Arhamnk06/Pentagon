@@ -170,3 +170,8 @@ Format:
 - **Picked:** each agent has 3 demo tasks; the next starts 4 s after the previous finishes. Reset restarts the queues.
 - **Why:** after one task the office went idle within a minute. A queue keeps desks moving and approvals coming for the whole 3-minute demo.
 - **Considered:** random canned tasks (less coherent story), or assigning tasks by voice live (riskier on stage).
+
+## "Always allow" rules (Nafay, 12:45 PM)
+- **Picked:** approve with `always: true` (or `POST /rules`) creates a rule; later approvals whose action contains the rule's text are auto-approved and logged as "Auto-approved by rule". Reset clears rules.
+- **Why:** answers the obvious judge question, "won't I still be approving all day?". Trust grows over time, like with a new employee, and you set it by voice.
+- **Considered:** an AI risk score deciding what to auto-approve (opaque, harder to explain on stage), and a settings page (not voice).
