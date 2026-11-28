@@ -195,3 +195,8 @@ Format:
 - **Picked:** a "site" preset where all three agents build one small website together (HTML/CSS/JS, no frameworks), served live at `/site/`; the user directs them by voice and the video ends by opening the finished site.
 - **Why:** judges see a tangible result built by voice in minutes, not just approvals of invisible test runs. The recorded video lets us retake bad moments.
 - **Considered:** keeping the signup demo (less visual), or letting agents use React/npm installs (slow, more can break, needs network in the sandbox).
+
+## Host the server on Railway, not Vercel (Nafay, 1:05 PM)
+- **Picked:** deploy `/server` to Railway from GitHub (root directory `server`, auto-deploy on every push to `main`).
+- **Why:** the server is long-running and stateful: agent loops wait minutes for a voice approval, state lives in memory, and `/live` is a WebSocket. Railway runs it as a normal always-on Node process with a public HTTPS URL. Codespaces kept sleeping and needed manual restarts.
+- **Considered:** Vercel (serverless functions time out, no WebSocket server, no shared memory between requests, so it needs a rewrite), Render free tier (sleeps after 15 min idle), the Hetzner credit (a VPS to set up by hand).
