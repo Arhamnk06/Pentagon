@@ -16,14 +16,15 @@ const R = 2.2; // hex size (center to corner)
 const GAP = 0.09;
 const PLATE_H = 0.42;
 const CARD_Y = 3.1;
+const CARD_GAP = 248; // min px between card centers
 const RIGHT = new THREE.Vector3(1, 0, -1).normalize();
 const TOWARD = new THREE.Vector3(1, 0, 1).normalize();
 
 /** Camera + light knobs, exposed on window.__pentagonScene in dev for live tuning. */
 const TUNE = {
-  zoomOut: 1.0,
-  elev: 0.86, // camera pitch (radians); higher looks more straight down
-  targetY: 0.6,
+  zoomOut: 1.35,
+  elev: 0.8, // camera pitch (radians); higher looks more straight down
+  targetY: 1.2,
   exposure: 0.95,
   env: 0.35,
   sun: 2.6,
@@ -269,9 +270,10 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       rock.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
     }
     const floaters: THREE.Mesh[] = [];
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 40 && floaters.length < 24; i++) {
       const a = rnd() * Math.PI * 2;
       const d = 9 + rnd() * 24;
+      if (Math.cos(a) * TOWARD.x + Math.sin(a) * TOWARD.z > -0.15) continue; // only behind the colony
       const rock = mk(G.rock, M.rock, scene, Math.cos(a) * d, 5 + rnd() * 9, Math.sin(a) * d);
       rock.scale.setScalar(0.15 + rnd() * 0.45);
       rock.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
@@ -381,6 +383,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     const clock = new THREE.Clock();
     const tmp = new THREE.Color();
     const v = new THREE.Vector3();
+    const spots: { id: string; x: number; y: number }[] = [];
     let raf = 0;
     const tick = () => {
       const t = clock.getElapsedTime();
@@ -423,12 +426,29 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         rig.glow.color.copy(tmp);
         rig.glow.opacity = s === "waiting" ? 0.25 + (Math.sin(t * 5) + 1) * 0.22 : s === "working" ? 0.32 : 0.12;
 
-        const el = cardEls.current.get(a.id);
-        if (el) {
-          v.copy(rig.anchor).project(camera);
-          el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%)`;
-        }
+        v.copy(rig.anchor).project(camera);
+        spots.push({ id: a.id, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h });
       }
+
+      // spread cards so they never overlap, then clamp them inside the scene
+      spots.sort((p, q) => p.x - q.x);
+      for (let pass = 0; pass < 3; pass++)
+        for (let k = 1; k < spots.length; k++) {
+          const gap = spots[k].x - spots[k - 1].x;
+          if (gap < CARD_GAP) {
+            const push = (CARD_GAP - gap) / 2;
+            spots[k - 1].x -= push;
+            spots[k].x += push;
+          }
+        }
+      for (const sp of spots) {
+        const el = cardEls.current.get(sp.id);
+        if (!el) continue;
+        const x = Math.min(Math.max(sp.x, CARD_GAP / 2 + 6), w - CARD_GAP / 2 - 6);
+        const y = Math.max(sp.y, (el.offsetHeight || 0) + 8);
+        el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+      }
+      spots.length = 0;
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
     };
