@@ -67,7 +67,7 @@ export function Desk({ agent, now, actions }: Props) {
 
       <section className="desk__block">
         <label>Task</label>
-        <p className={agent.current_task ? "desk__task" : "desk__task desk__task--none"}>
+        <p className={agent.current_task ? "desk__task" : "desk__task desk__task--none"} title={agent.current_task ?? undefined}>
           {agent.current_task ?? "No task. Free for work."}
         </p>
       </section>
