@@ -46,7 +46,7 @@ class Store extends EventEmitter {
     return this.agents.get(k) ?? this.list().find((a) => a.name.toLowerCase() === k);
   }
 
-  private emitLive(msg: LiveMessage) {
+  emitLive(msg: LiveMessage) {
     this.emit("live", msg);
   }
 

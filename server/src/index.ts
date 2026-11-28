@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
 import { store } from "./store.js";
 import { startMock, resetMock } from "./mock.js";
+import { startChallenge, endChallenge, challengeState } from "./challenge.js";
 import { startAgents, resetAgents, enqueueTask, MODEL, lastServedModel, preset, siteTheme, SITE_DIR } from "./agents.js";
 import type { LiveMessage } from "./types.js";
 
@@ -147,10 +148,15 @@ app.post("/demo/reset", (req, res) => {
   if (p !== undefined && p !== "signup" && p !== "site") return res.status(400).json({ error: 'preset must be "signup" or "site"' });
   const theme = typeof req.body?.theme === "string" && req.body.theme.trim() ? req.body.theme.trim() : undefined;
   store.clearRules();
+  endChallenge();
   if (MOCK) resetMock();
   else resetAgents({ preset: p, theme });
   res.json(store.list());
 });
+
+// "The Trap" escape-room challenge (Q&A). Inert until started; POST /demo/reset ends it.
+app.post("/challenge/start", (_req, res) => res.json(startChallenge()));
+app.get("/challenge", (_req, res) => res.json(challengeState()));
 
 // The website the agents are building (preset "site"). No caching, so a refresh shows their latest edit.
 // "/site" without the slash would load the page but break its relative style.css/app.js links.
@@ -163,6 +169,7 @@ const server = createServer(app);
 const wss = new WebSocketServer({ server, path: "/live" });
 wss.on("connection", (ws) => {
   ws.send(JSON.stringify({ type: "snapshot", agents: store.list() } satisfies LiveMessage));
+  if (challengeState().state !== "off") ws.send(JSON.stringify({ type: "challenge", ...challengeState() } satisfies LiveMessage));
   ws.send(JSON.stringify({ type: "rules", rules: store.rules } satisfies LiveMessage));
 });
 store.on("live", (msg: LiveMessage) => {
