@@ -24,6 +24,7 @@ Click anywhere once after opening the page so the browser allows the approval ch
 
 Against Nafay's live server: `PROXY_TARGET=https://bookish-space-fiesta-r4gj94wwpwrr35vwq-8787.app.github.dev npm run dev`. Hit **Reset demo** before every rehearsal and right before going on stage.
 - Rules, budgets and queued tasks (API.md, 1 PM): desks show **Up next** (`queued_tasks[0]`), a **budget bar** and an amber **Budget hit** state; waiting desks have **Approve and always allow this** (`always: true`); a **Rules strip** under the banner lists `GET /rules` with × to delete; green toast on `auto_approved`, amber toast + chime on `budget_hit`.
+- Look: light "agent office" theme by default (`src/theme-light.css`, robots in `src/components/Robot.tsx`). Open `http://localhost:5173/?theme=dark` for the original dark dashboard.
 - `src/styles.css`: all styling, plain CSS. Status colors: green working, slate idle, **red waiting**, grey paused (matches `mcp/DEMO.md`).
 
 Only uses what's in [../API.md](../API.md).

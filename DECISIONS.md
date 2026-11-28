@@ -200,3 +200,8 @@ Format:
 - **Picked:** deploy `/server` to Railway from GitHub (root directory `server`, auto-deploy on every push to `main`).
 - **Why:** the server is long-running and stateful: agent loops wait minutes for a voice approval, state lives in memory, and `/live` is a WebSocket. Railway runs it as a normal always-on Node process with a public HTTPS URL. Codespaces kept sleeping and needed manual restarts.
 - **Considered:** Vercel (serverless functions time out, no WebSocket server, no shared memory between requests, so it needs a rewrite), Render free tier (sleeps after 15 min idle), the Hetzner credit (a VPS to set up by hand).
+
+## Light "agent office" look with robot characters (Afeef, 1:10 PM)
+- **Picked:** light, airy theme with an original SVG robot per agent (gold Atlas, blue Nova, red Pixel) that reacts to state: bobs when working, raises a hand when it needs approval, closes its eyes when paused. Desks float on an angled floor joined by a teal glow line. `?theme=dark` keeps the old dashboard.
+- **Why:** Design is 15 points and the agents read as characters, which makes "they ask, you answer" land on stage. A light screen also projects better in a lit room.
+- **Considered:** 3D rendered robots (no time, heavy assets) and keeping the dark dashboard (solid but generic).
