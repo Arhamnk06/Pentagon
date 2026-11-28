@@ -17,7 +17,7 @@ const ok = (cond: boolean, msg: string) => {
 
 const client = new Client({ name: "verify", version: "1.0.0" });
 await client.connect(
-  new StdioClientTransport({ command: "bun", args: [`${dir}/server.ts`], env: { ...process.env } as Record<string, string>, stderr: "inherit" }),
+  new StdioClientTransport({ command: process.execPath, args: [`${dir}/server.ts`], env: { ...process.env } as Record<string, string>, stderr: "inherit" }),
 );
 
 const { tools } = await client.listTools();

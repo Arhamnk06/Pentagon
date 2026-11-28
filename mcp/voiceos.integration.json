@@ -16,7 +16,7 @@
   },
   "runtime": {
     "kind": "local-mcp",
-    "command": "bun",
+    "command": "/Users/arhamnauman/.bun/bin/bun",
     "args": [
       "server.ts"
     ]

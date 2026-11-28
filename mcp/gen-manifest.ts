@@ -13,7 +13,7 @@ const manifest = {
   repository: "https://github.com/Arhamnk06/Pentagon",
   categories: ["developer-tools", "productivity"],
   publisher: { id: "pub_pentagon", name: "Pentagon team" },
-  runtime: { kind: "local-mcp", command: "bun", args: ["server.ts"] },
+  runtime: { kind: "local-mcp", command: "/Users/arhamnauman/.bun/bin/bun", args: ["server.ts"] },
   permissions: { network: true },
   asr: { vocabulary: ["Pentagon", "Atlas", "Nova", "Pixel", "approve", "deny"] },
   tools: [

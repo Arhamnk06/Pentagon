@@ -16,7 +16,7 @@ cd mcp && bun install && bun verify.ts
 
 Settings → Agent Mode → Integrations → **Install from folder** → pick this `mcp` folder. After edits, hit **Reload**.
 
-If VoiceOS can't start it with `bun`, change `runtime.command` in `gen-manifest.ts` to the full path (`which bun`, usually `/Users/<you>/.bun/bin/bun`), run `bun gen-manifest.ts`, and Reload.
+`runtime.command` is the full path to bun on Arham's Mac (`/Users/arhamnauman/.bun/bin/bun`), because VoiceOS doesn't get your shell PATH. On another Mac, change it in `gen-manifest.ts` (`which bun`), run `bun gen-manifest.ts`, and Reload.
 
 ## Fake data vs real server
 
