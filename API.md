@@ -75,5 +75,5 @@ See [`fixtures/agents.json`](./fixtures/agents.json): three agents, one working,
 
 - Manual tool-use loop on the Messages API (`@anthropic-ai/sdk`), so the server can pause before a risky tool runs.
 - Tools that need approval (e.g. `run_command`, `write_file`) put a `PendingApproval` on the agent, set status `waiting`, and the loop awaits a promise resolved by `/approve` or `/deny`.
-- After each response add `usage.input_tokens` / `usage.output_tokens`; `cost_usd = in/1e6*4 + out/1e6*20` for the model in use (Haiku 5.5 by default: `in/1e6*0.1 + out/1e6*0.5`).
+- After each response add `usage.input_tokens` / `usage.output_tokens`; `cost_usd` uses the price of the model in use (Haiku 5.5 by default: `in/1e6*0.1 + out/1e6*0.5`).
 - Run commands in a sandboxed scratch dir with a whitelist. This is a demo, keep it safe.
