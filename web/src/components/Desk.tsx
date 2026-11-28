@@ -15,9 +15,11 @@ interface Props {
   agent: Agent;
   now: number;
   actions: OfficeActions;
+  /** Compact card that floats above a robot in the 3D office. */
+  floating?: boolean;
 }
 
-export function Desk({ agent, now, actions }: Props) {
+export function Desk({ agent, now, actions, floating = false }: Props) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export function Desk({ agent, now, actions }: Props) {
   };
 
   return (
-    <article className={`desk desk--${agent.status}${budgetHit ? " desk--budget" : ""}`} style={{ "--hue": agentHue(agent.id) } as CSSProperties}>
+    <article className={`desk desk--${agent.status}${budgetHit ? " desk--budget" : ""}${floating ? " desk--floating" : ""}`} style={{ "--hue": agentHue(agent.id) } as CSSProperties}>
       {budgetHit ? <div className="desk__flag desk__flag--budget">Out of budget</div> : pending && <div className="desk__flag">Waiting on you</div>}
 
       <header className="desk__head">

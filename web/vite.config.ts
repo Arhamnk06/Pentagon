@@ -3,7 +3,8 @@ import react from "@vitejs/plugin-react";
 
 // Where /server runs. The page calls /api/* and /live on its own origin and Vite forwards them,
 // so there are no cross-origin requests to get blocked.
-const target = process.env.PROXY_TARGET || "http://localhost:8787";
+// Default: the team server on Railway. Local mock: PROXY_TARGET=http://localhost:8787 npm run dev
+const target = process.env.PROXY_TARGET || "https://pentagon-production.up.railway.app";
 
 export default defineConfig({
   plugins: [react()],
