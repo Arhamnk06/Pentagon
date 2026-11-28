@@ -4,7 +4,8 @@ import type { Agent, Rule } from "./types";
 // so the page never makes a cross-origin call. VITE_SERVER_URL talks to a server directly.
 const DIRECT = (import.meta.env.VITE_SERVER_URL || "").replace(/\/+$/, "");
 const BASE = DIRECT || "/api";
-export const SERVER_URL = DIRECT || "http://localhost:8787 (via the Vite proxy)";
+declare const __PROXY_TARGET__: string;
+export const SERVER_URL = DIRECT || (typeof __PROXY_TARGET__ === "string" ? __PROXY_TARGET__ : "http://localhost:8787");
 export const LIVE_URL = DIRECT
   ? DIRECT.replace(/^http/, "ws") + "/live"
   : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live`;

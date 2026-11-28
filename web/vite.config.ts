@@ -7,6 +7,8 @@ const target = process.env.PROXY_TARGET || "http://localhost:8787";
 
 export default defineConfig({
   plugins: [react()],
+  // Lets the page show where the proxy points when the server is unreachable.
+  define: { __PROXY_TARGET__: JSON.stringify(target) },
   server: {
     port: 5173,
     proxy: {

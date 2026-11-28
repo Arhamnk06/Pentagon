@@ -35,8 +35,7 @@ export default function App() {
               <>
                 <h2>Can't reach the server</h2>
                 <p>
-                  Looking for it at <code>{SERVER_URL}</code>. Start it with <code>cd server &amp;&amp; npm run dev</code>, this page
-                  reconnects on its own.
+                  Looking for it at <code>{SERVER_URL}</code>. If it's the local server, start it with <code>cd server &amp;&amp; npm run dev</code>. If it's Nafay's codespace, ask him to restart it and set port 8787 to Public. This page reconnects on its own.
                 </p>
               </>
             ) : (
