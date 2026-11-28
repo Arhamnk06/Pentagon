@@ -1,14 +1,46 @@
 # /mcp (owner: Arham)
 
-VoiceOS integration: an MCP server (TypeScript, `@modelcontextprotocol/sdk`) plus `voiceos.integration.json`. Follow https://docs.voiceos.com/integrations for the manifest format.
+VoiceOS integration for Pentagon: an MCP server over stdio (`server.ts`) plus `voiceos.integration.json`. Every tool is a thin call to `/server` (see [../API.md](../API.md)) and returns JSON for VoiceOS to narrate plus glance blocks for the notch card.
 
-Tools (priority order), each a thin call to `/server` (see [../API.md](../API.md)):
-1. `approve_pending` { decision: "approve" | "deny", note?, agent? } → `POST /approvals/next/{approve|deny}` or `/agents/:id/...`
-2. `office_status` → `GET /summary` + `GET /agents`, return a short spoken-style sentence
-3. `agent_cost` { agent? } → `GET /agents/:id` or `GET /summary`
-4. `pause_agent` { agent, resume? } → `POST /agents/:id/pause|resume`
-5. `assign_task` { agent?, prompt } → `POST /tasks` (cut first if short on time)
+## Run it
 
-Keep tool results short: they show as notch cards. Until the server is up, answer from [../fixtures/agents.json](../fixtures/agents.json). Switch with `SERVER_URL=http://localhost:8787`.
+Needs [bun](https://bun.sh) (`curl -fsSL https://bun.sh/install | bash`).
 
-Also owns the demo script (`mcp/DEMO.md`).
+```bash
+cd mcp && bun install && bun verify.ts
+```
+
+`verify.ts` does the MCP handshake, checks the manifest matches the server, checks confirmation bindings, then calls every tool. Run it after every change.
+
+## Install in VoiceOS
+
+Settings → Agent Mode → Integrations → **Install from folder** → pick this `mcp` folder. After edits, hit **Reload**.
+
+If VoiceOS can't start it with `bun`, change `runtime.command` in `gen-manifest.ts` to the full path (`which bun`, usually `/Users/<you>/.bun/bin/bun`), run `bun gen-manifest.ts`, and Reload.
+
+## Fake data vs real server
+
+- Default is **mock mode**: serves `../fixtures/agents.json` from memory and fakes approve/deny/pause/tasks.
+- Real server: set `"server_url": "http://localhost:8787"` in `config.json` (or the `SERVER_URL` env var), then Reload in VoiceOS. If the server runs on Nafay's laptop, use his LAN IP instead of localhost.
+
+## Tools
+
+| Tool | Kind | Calls |
+|---|---|---|
+| `approve_pending` { decision, note?, agent? } | action (confirm card) | `POST /approvals/next/{approve,deny}` or `/agents/:id/{approve,deny}` |
+| `pending_approvals` | read | `GET /approvals` |
+| `office_status` | read | `GET /summary` + `GET /agents` |
+| `agent_cost` { agent? } | read | `GET /agents/:id` or `GET /summary` + `GET /agents` |
+| `pause_agent` { agent, resume? } | action (confirm card) | `POST /agents/:id/{pause,resume}` |
+| `assign_task` { prompt, agent? } | action (confirm card) | `POST /tasks` |
+
+Action tools show a VoiceOS confirmation card before they run (VoiceOS requires this). Read tools don't.
+
+## Files
+
+- `server.ts`: the tools and notch cards
+- `api.ts`: data layer, mock or real
+- `gen-manifest.ts`: builds `voiceos.integration.json` (edit this, not the JSON)
+- `verify.ts` + `voiceos.integration.preview.json`: smoke test
+- `config.json`: `server_url` switch
+- `DEMO.md`: the demo script

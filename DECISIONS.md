@@ -87,3 +87,18 @@ Format:
 - **Picked:** agents run commands only in a scratch directory with a whitelist, and only after approval.
 - **Why:** real agents running real commands on a laptop on stage must not break anything. Also a good pitch point on safety.
 - **Considered:** fake commands. Safer but loses "real agents", which is the technical story.
+
+## bun for the VoiceOS integration (Arham, 11:50 AM)
+- **Picked:** `/mcp` runs on bun (`bun server.ts`), not npm/node like the rest.
+- **Why:** VoiceOS's own scaffold and docs launch integrations with bun, and bun runs TypeScript directly with no build step.
+- **Considered:** node + tsx to match the other folders. Works, but off the documented path and one more thing to break on stage.
+
+## Extra read tool `pending_approvals` + VoiceOS confirm cards (Arham, 11:50 AM)
+- **Picked:** a read-only "what's waiting on me?" tool, and VoiceOS confirmation cards on every acting tool (approve/deny, pause, assign).
+- **Why:** VoiceOS only shows a card when you call a tool, so asking "anything pending?" is how the approval surfaces in the notch. Confirm cards are required by VoiceOS for actions, and they double as a safety step (pitch point).
+- **Considered:** pushing the card automatically when an approval appears. Not supported by tool calls; the web office lighting up red covers that moment.
+
+## Mock mode in /mcp with in-memory state (Arham, 11:50 AM)
+- **Picked:** `api.ts` serves `fixtures/agents.json` and fakes approve/deny/pause/tasks in memory; `config.json` `server_url` switches to the real server.
+- **Why:** the notch works before the backend is up, and it's the fallback if the server dies mid demo.
+- **Considered:** a separate mock HTTP server. More moving parts for no gain.

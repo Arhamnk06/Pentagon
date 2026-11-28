@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "description": "Development-only sample inputs used by bun verify.ts and the VoiceOS Integration Studio preview.",
+  "tools": {
+    "office_status": { "args": {}, "expectedGlanceBlocks": 3 },
+    "pending_approvals": { "args": {}, "expectedGlanceBlocks": 2 },
+    "agent_cost": { "args": {}, "expectedGlanceBlocks": 3 },
+    "approve_pending": { "args": { "decision": "deny", "note": "run npm run test:unit instead" }, "expectedGlanceBlocks": 3 },
+    "pause_agent": { "args": { "agent": "Atlas" }, "expectedGlanceBlocks": 2 },
+    "assign_task": { "args": { "prompt": "Draft a pricing page" }, "expectedGlanceBlocks": 2 }
+  }
+}

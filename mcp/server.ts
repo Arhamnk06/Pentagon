@@ -1,0 +1,250 @@
+// Pentagon VoiceOS integration: an MCP server over stdio.
+// Every tool returns JSON the VoiceOS agent narrates from, plus `_voiceos_glance`
+// blocks that render as the notch card. Facts on the card are always in the JSON too.
+
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import * as api from "./api.ts";
+import type { Agent } from "./api.ts";
+
+// ---------- helpers ----------
+
+type Block = Record<string, unknown>;
+
+// Same shape as the SDK's glanceResult(): spread into the result JSON.
+function glanceResult(blocks: Block[]) {
+  return { _voiceos_glance: { blocks: blocks.slice(0, 3) } };
+}
+
+function reply(data: Record<string, unknown>, blocks: Block[]) {
+  return {
+    content: [{ type: "text" as const, text: JSON.stringify({ ...data, ...glanceResult(blocks) }) }],
+  };
+}
+
+const usd = (n: number) => (n < 1 ? `$${n.toFixed(3)}` : `$${n.toFixed(2)}`);
+const tok = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+const STATUS: Record<string, string> = {
+  working: "Working",
+  idle: "Idle",
+  waiting: "Needs you",
+  paused: "Paused",
+};
+
+function agentLine(a: Agent): string {
+  if (a.status === "waiting" && a.pending_approval) return `${a.name} is waiting on you: ${a.pending_approval.action}.`;
+  if (a.status === "working") return `${a.name} is working on ${a.current_task ?? "a task"}.`;
+  if (a.status === "paused") return `${a.name} is paused.`;
+  return `${a.name} is idle.`;
+}
+
+function clean(s?: string | null): string | undefined {
+  const t = (s ?? "").trim();
+  return t ? t : undefined;
+}
+
+// ---------- server ----------
+
+const server = new McpServer({ name: "pentagon", version: "1.0.0" });
+
+// 1. approve_pending (key demo moment)
+server.registerTool(
+  "approve_pending",
+  {
+    title: "Approve or deny an agent",
+    description:
+      "Approve or deny an AI agent's pending request in the Pentagon office. Use when the user says approve, deny, yes go ahead, no, or 'deny, do X instead'. Put any instruction like 'do X instead' in note. Leave agent empty to act on the oldest pending request.",
+    inputSchema: {
+      decision: z.enum(["approve", "deny"]).describe("approve or deny"),
+      note: z.string().optional().describe("Optional instruction passed to the agent, e.g. 'use npm run test:unit instead'"),
+      agent: z.string().optional().describe("Agent name, e.g. Nova. Empty = oldest pending request"),
+    },
+  },
+  async ({ decision, note, agent }) => {
+    const d = String(decision).trim().toLowerCase();
+    if (d !== "approve" && d !== "deny") throw new Error(`Decision must be approve or deny, got "${decision}".`);
+    const before = await api.getApprovals();
+    const target = clean(agent);
+    const item = target
+      ? before.find((x) => x.agent_id === target.toLowerCase() || x.agent_name.toLowerCase() === target.toLowerCase())
+      : before[0];
+    const a = await api.decide(d, target, clean(note));
+    const action = item?.approval.action ?? "the request";
+    const left = before.length - 1;
+    const summary =
+      `${d === "approve" ? "Approved" : "Denied"} ${a.name}: ${action}.` +
+      (note ? ` Told it: ${note}.` : "") +
+      (left > 0 ? ` ${left} more waiting.` : " Nothing else waiting.");
+    return reply(
+      { summary, decision: d, agent: a.name, action, note: clean(note) ?? null, still_waiting: Math.max(left, 0), agent_state: a },
+      [
+        { type: "header", icon: d === "approve" ? "checkmark.circle" : "xmark.circle", title: `${d === "approve" ? "Approved" : "Denied"} · ${a.name}`, trailing: STATUS[a.status] },
+        { type: "list", rows: [{ title: action, subtitle: note ? `Note: ${note}` : a.role, trailing: d === "approve" ? "Go" : "Stop" }] },
+        { type: "badges", items: [{ label: left > 0 ? `${left} more waiting` : "Queue clear" }] },
+      ],
+    );
+  },
+);
+
+// 1b. pending_approvals (read: what needs me?)
+server.registerTool(
+  "pending_approvals",
+  {
+    title: "Pending approvals",
+    description:
+      "List what the AI agents in the Pentagon office are waiting for the user to approve. Use when the user asks what's pending, what needs approval, or 'anything for me?'.",
+    inputSchema: {},
+  },
+  async () => {
+    const items = await api.getApprovals();
+    const summary =
+      items.length === 0
+        ? "Nothing is waiting for approval."
+        : items.map((x) => `${x.agent_name} wants to ${x.approval.action.toLowerCase()}, because ${x.approval.reason.toLowerCase()}.`).join(" ");
+    return reply(
+      { summary, pending: items },
+      [
+        { type: "header", icon: "hand.raised", title: "Waiting on you", trailing: String(items.length) },
+        items.length
+          ? { type: "list", rows: items.slice(0, 6).map((x) => ({ title: `${x.agent_name}: ${x.approval.action}`, subtitle: x.approval.reason, trailing: "Approve?" })) }
+          : { type: "badges", items: [{ label: "All clear" }] },
+      ],
+    );
+  },
+);
+
+// 2. office_status
+server.registerTool(
+  "office_status",
+  {
+    title: "Office status",
+    description:
+      "Show what every AI agent in the Pentagon office is doing right now: status, current task, and anything waiting for approval. Use when the user asks how the office or team is doing, who's working, or what's going on.",
+    inputSchema: {},
+  },
+  async () => {
+    const [agents, s] = await Promise.all([api.getAgents(), api.getSummary()]);
+    const summary = `${s.working} of ${s.agents} agents working, ${s.waiting} waiting on you. ` + agents.map(agentLine).join(" ");
+    return reply(
+      { summary, totals: s, agents: agents.map((a) => ({ name: a.name, role: a.role, status: a.status, current_task: a.current_task, last_action: a.last_action, pending_approval: a.pending_approval })) },
+      [
+        { type: "header", icon: "building.2", title: "Pentagon office", trailing: `${s.agents} agents` },
+        { type: "stats", items: [
+          { label: "Working", value: String(s.working) },
+          { label: "Need you", value: String(s.waiting), tone: s.waiting ? "warning" : "neutral" },
+          { label: "Spent", value: usd(s.cost_usd) },
+        ] },
+        { type: "list", rows: agents.slice(0, 6).map((a) => ({
+          title: a.name,
+          subtitle: a.pending_approval ? a.pending_approval.action : a.current_task ?? a.last_action ?? a.role,
+          trailing: STATUS[a.status] ?? a.status,
+        })) },
+      ],
+    );
+  },
+);
+
+// 3. agent_cost
+server.registerTool(
+  "agent_cost",
+  {
+    title: "Agent cost",
+    description:
+      "Report tokens used and dollars spent by the Pentagon AI agents, for one agent or the whole office. Use when the user asks how much an agent or the team has cost or how many tokens were used.",
+    inputSchema: {
+      agent: z.string().optional().describe("Agent name, e.g. Atlas. Empty = whole office"),
+    },
+  },
+  async ({ agent }) => {
+    const target = clean(agent);
+    if (target) {
+      const a = await api.getAgent(target);
+      const summary = `${a.name} has used ${a.tokens_in.toLocaleString()} input and ${a.tokens_out.toLocaleString()} output tokens, about ${usd(a.cost_usd)}.`;
+      return reply(
+        { summary, agent: a.name, tokens_in: a.tokens_in, tokens_out: a.tokens_out, cost_usd: a.cost_usd },
+        [
+          { type: "header", icon: "dollarsign.circle", title: `${a.name} · cost`, trailing: a.role },
+          { type: "stats", items: [
+            { label: "Spent", value: usd(a.cost_usd) },
+            { label: "Tokens in", value: tok(a.tokens_in) },
+            { label: "Tokens out", value: tok(a.tokens_out) },
+          ] },
+        ],
+      );
+    }
+    const [agents, s] = await Promise.all([api.getAgents(), api.getSummary()]);
+    const summary = `The office has spent about ${usd(s.cost_usd)} so far: ` + agents.map((a) => `${a.name} ${usd(a.cost_usd)}`).join(", ") + ".";
+    return reply(
+      { summary, totals: s, per_agent: agents.map((a) => ({ name: a.name, cost_usd: a.cost_usd, tokens_in: a.tokens_in, tokens_out: a.tokens_out })) },
+      [
+        { type: "header", icon: "dollarsign.circle", title: "Office spend", trailing: usd(s.cost_usd) },
+        { type: "stats", items: [
+          { label: "Total", value: usd(s.cost_usd) },
+          { label: "Tokens in", value: tok(s.tokens_in) },
+          { label: "Tokens out", value: tok(s.tokens_out) },
+        ] },
+        agents.length >= 2
+          ? { type: "bars", labels: agents.slice(0, 7).map((a) => a.name), values: agents.slice(0, 7).map((a) => Number(a.cost_usd.toFixed(4))) }
+          : { type: "divider" },
+      ],
+    );
+  },
+);
+
+// 4. pause_agent / resume
+server.registerTool(
+  "pause_agent",
+  {
+    title: "Pause or resume an agent",
+    description:
+      "Pause an AI agent in the Pentagon office, or resume it. Use when the user says pause, stop, hold, resume, or continue an agent. Set resume to true to resume.",
+    inputSchema: {
+      agent: z.string().describe("Agent name, e.g. Atlas"),
+      resume: z.boolean().optional().describe("true = resume, false or empty = pause"),
+    },
+  },
+  async ({ agent, resume }) => {
+    const target = clean(agent);
+    if (!target) throw new Error("Say which agent to pause or resume.");
+    const a = await api.setPaused(target, !resume);
+    const summary = resume ? `${a.name} is back to ${STATUS[a.status].toLowerCase()}.` : `${a.name} is paused.`;
+    return reply(
+      { summary, agent: a.name, status: a.status, current_task: a.current_task },
+      [
+        { type: "header", icon: resume ? "play.circle" : "pause.circle", title: `${a.name} ${resume ? "resumed" : "paused"}`, trailing: STATUS[a.status] },
+        { type: "list", rows: [{ title: a.current_task ?? "No task", subtitle: a.role, trailing: STATUS[a.status] }] },
+      ],
+    );
+  },
+);
+
+// 5. assign_task (cut first if short on time)
+server.registerTool(
+  "assign_task",
+  {
+    title: "Give an agent a task",
+    description:
+      "Give a new task to an AI agent in the Pentagon office. Use when the user asks an agent to do something. Leave agent empty to give it to the first idle agent.",
+    inputSchema: {
+      prompt: z.string().describe("The task, in the user's words"),
+      agent: z.string().optional().describe("Agent name, e.g. Pixel. Empty = first idle agent"),
+    },
+  },
+  async ({ prompt, agent }) => {
+    const p = clean(prompt);
+    if (!p) throw new Error("Say what the task is.");
+    const a = await api.assignTask(p, clean(agent));
+    const summary = `${a.name} is on it: ${p}.`;
+    return reply(
+      { summary, agent: a.name, task: p, status: a.status },
+      [
+        { type: "header", icon: "paperplane", title: `Task to ${a.name}`, trailing: STATUS[a.status] },
+        { type: "list", rows: [{ title: p, subtitle: a.role, trailing: "Started" }] },
+      ],
+    );
+  },
+);
+
+await server.connect(new StdioServerTransport());
+console.error(`[pentagon-mcp] running in ${api.MODE} mode${api.MODE === "real" ? ` against ${api.SERVER_URL}` : " (fixtures)"}`);
