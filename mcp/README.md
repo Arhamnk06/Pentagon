@@ -43,6 +43,7 @@ Settings → Agent Mode → Integrations → **Install from folder** → pick th
 | `agent_cost` { agent? } | read | `GET /agents/:id` or `GET /summary` + `GET /agents` |
 | `pause_agent` { agent, resume? } | action (confirm card) | `POST /agents/:id/{pause,resume}` |
 | `assign_task` { prompt, agent? } | action (confirm card) | `POST /tasks` |
+| `reset_demo` | action (confirm card) | `POST /demo/reset` |
 
 Action tools show a VoiceOS confirmation card before they run (VoiceOS requires this). Read tools don't.
 

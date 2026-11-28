@@ -179,6 +179,12 @@ export async function setPaused(agent: string, paused: boolean): Promise<Agent> 
   return a;
 }
 
+export async function resetDemo(): Promise<Agent[]> {
+  if (MODE === "real") return http("POST", "/demo/reset");
+  mockAgents = null;
+  return mock();
+}
+
 export async function assignTask(prompt: string, agent?: string): Promise<Agent> {
   if (MODE === "real") return http("POST", "/tasks", agent ? { agent_id: agent, prompt } : { prompt });
   const a = agent ? find(agent) : mock().find((x) => x.status === "idle");

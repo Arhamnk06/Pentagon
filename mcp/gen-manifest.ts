@@ -88,6 +88,13 @@ const manifest = {
         tf("prompt", "Task", { multiline: true, required: true }),
       ], "Assign"),
     },
+    {
+      name: "reset_demo",
+      title: "Reset the demo",
+      description: "Reset the Pentagon office demo: stops every agent, restores their projects, zeroes tokens and cost, and restarts their demo tasks. Use only when the user says reset the demo or start over.",
+      inputSchema: { type: "object", properties: {} },
+      confirmation: card("Reset the Pentagon demo?", [], "Reset"),
+    },
   ],
 };
 await Bun.write(new URL("./voiceos.integration.json", import.meta.url), JSON.stringify(manifest, null, 2) + "\n");
