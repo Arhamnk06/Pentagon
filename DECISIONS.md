@@ -136,3 +136,13 @@ Format:
 - **Picked:** agents default to `claude-haiku-5-5`; Opus 5.5 is one env var away.
 - **Why:** the event has no Anthropic credits; Haiku keeps the whole day's runs under $1 on a $5 top-up, and it's fast, which helps live on stage.
 - **Considered:** Opus by default (~40x the cost for a task this small).
+
+## Web talks to the live mock server, no local fixtures (Afeef, 12:00 PM)
+- **Picked:** `/web` always uses `GET /agents` + `/live` from the server (`VITE_SERVER_URL`, default `http://localhost:8787`), since Nafay's server already runs a mock.
+- **Why:** one code path from now to demo day, and we test against the real routes and websocket all afternoon instead of switching at 3 PM.
+- **Considered:** loading `fixtures/agents.json` and faking updates in the browser. Duplicate mock that would drift from the server.
+
+## Plain CSS, no UI library (Afeef, 12:00 PM)
+- **Picked:** one hand-written stylesheet with CSS variables; red pulsing desk for approvals, grey for paused, ticking counters, a chime on new approvals.
+- **Why:** full control over the look (Design is 15 points) and nothing new to learn or install mid-hackathon. The red desk is what the audience sees when the notch can't pop a card by itself.
+- **Considered:** Tailwind / shadcn or generating the UI in Lovable. Faster for generic screens, but more setup and harder to merge into `/web`.
