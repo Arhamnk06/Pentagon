@@ -131,3 +131,8 @@ Format:
 - **Picked:** `api.ts` serves `fixtures/agents.json` and fakes approve/deny/pause/tasks in memory; `config.json` `server_url` switches to the real server.
 - **Why:** the notch works before the backend is up, and it's the fallback if the server dies mid demo.
 - **Considered:** a separate mock HTTP server. More moving parts for no gain.
+
+## Haiku 5.5 is now the default model (team, 11:50 AM)
+- **Picked:** agents default to `claude-haiku-5-5`; Opus 5.5 is one env var away.
+- **Why:** the event has no Anthropic credits; Haiku keeps the whole day's runs under $1 on a $5 top-up, and it's fast, which helps live on stage.
+- **Considered:** Opus by default (~40x the cost for a task this small).

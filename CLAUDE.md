@@ -61,7 +61,7 @@ Voice tools (Arham), in priority order:
 - `/server`: Express + `ws`, `@anthropic-ai/sdk`. Port **8787**. CORS open.
 - `/web`: Vite + React + TypeScript. Port **5173**.
 - `/mcp`: `@modelcontextprotocol/sdk` (TypeScript), calls `/server` over HTTP.
-- Agent model: `claude-opus-5-5` by default (env `AGENT_MODEL`). Pricing for cost: $4 / 1M input tokens, $20 / 1M output tokens.
+- Agent model: `claude-haiku-5-5` by default (env `AGENT_MODEL`, e.g. `claude-opus-5-5`). Cost is tracked with the right price per model (Haiku 5.5: $0.10 / 1M input, $0.50 / 1M output).
 
 ## Timeline (Toronto time)
 

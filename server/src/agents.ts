@@ -9,7 +9,7 @@ import { store } from "./store.js";
 // (server/workspace/<id>, copied from server/seed) and must get human approval
 // before writing a file or running a command.
 
-const MODEL = process.env.AGENT_MODEL ?? "claude-opus-5-5";
+const MODEL = process.env.AGENT_MODEL ?? "claude-haiku-5-5";
 const EFFORT = (process.env.AGENT_EFFORT ?? "low") as "low" | "medium" | "high";
 const MAX_STEPS = Number(process.env.AGENT_MAX_STEPS ?? 15);
 const SERVER_DIR = fileURLToPath(new URL("..", import.meta.url));
