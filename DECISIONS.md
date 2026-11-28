@@ -160,3 +160,8 @@ Format:
 - **Picked:** a denied tool returns "The human DENIED X. Their instruction: '…'. Your very next step must follow that instruction", and the system prompt says the same.
 - **Why:** "deny, only run the signup tests" is the most impressive voice moment; the agent has to visibly change course on stage, not just retry.
 - **Considered:** a plain "denied" result: agents tend to retry or give up.
+
+## Lovable as a design studio, not the codebase (Afeef, 12:25 PM)
+- **Picked:** generated a static mockup of the office in Lovable, then ported its best ideas (three desks in one row, bigger type, solid red alert strip and pill, Space Grotesk, teal accent) into our plain CSS.
+- **Why:** fast second opinion on the look (Design is 15 points) without replacing working, tested code that's already wired to the live server.
+- **Considered:** moving `/web` to the Lovable project. Its own repo, Tailwind and TanStack stack, and no live data; porting back would cost more than it saves.
