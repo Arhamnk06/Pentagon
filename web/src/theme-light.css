@@ -202,7 +202,7 @@ html[data-theme="light"] .empty h2 { font-weight: 300; font-size: 30px; letter-s
   position: relative;
   min-height: 0;
   overflow: hidden;
-  background: linear-gradient(180deg, #cfe3f3 0%, #e9e1d3 38%, #ead7bd 60%, #e3c9a6 100%);
+  background: radial-gradient(ellipse 90% 70% at 50% 35%, #eef8ff 0%, #cfe8fb 45%, #a9d3f3 100%);
 }
 .scene__canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
 .scene__head { position: absolute; bottom: 22px; left: 28px; z-index: 2; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
@@ -333,7 +333,7 @@ html[data-theme="light"] .desk--floating .desk__head .pill { font-size: 10px; pa
 .scene__nav button.is-on { background: #fff; color: #0f172a; }
 .scene__nav button.is-alert:not(.is-on) { color: #fecaca; }
 .scene__nav-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 0 3px rgb(255 59 59 / 0.25); animation: blink 1s infinite; }
-.scene__hint { position: absolute; bottom: 14px; right: 18px; z-index: 2; margin: 0; font-size: 12px; color: rgb(15 23 42 / 0.55); pointer-events: none; }
+.scene__hint { position: absolute; bottom: 14px; right: 18px; z-index: 2; margin: 0; font-size: 12px; color: rgb(15 23 42 / 0.6); pointer-events: none; }
 
 /* Selected agent: its card opens up with the details */
 .scene__card.is-selected { z-index: 5; }

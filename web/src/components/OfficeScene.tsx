@@ -30,7 +30,11 @@ const STATUS_COLOR: Record<AgentStatus, number> = {
 };
 
 const M = {
-  ground: new THREE.MeshStandardMaterial({ color: 0xe9d3b4, roughness: 1 }),
+  ground: new THREE.MeshStandardMaterial({ color: 0xa8cf7e, roughness: 1 }),
+  cliff: new THREE.MeshStandardMaterial({ color: 0x8b6f58, roughness: 1, flatShading: true }),
+  cliffDark: new THREE.MeshStandardMaterial({ color: 0x6b5443, roughness: 1, flatShading: true }),
+  soil: new THREE.MeshStandardMaterial({ color: 0x7a5c45, roughness: 1 }),
+  cloud: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 }),
   deck: new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.8 }),
   deckSide: new THREE.MeshStandardMaterial({ color: 0xcdc3b3, roughness: 0.9 }),
   path: new THREE.MeshStandardMaterial({ color: 0xe0d2bd, roughness: 1 }),
@@ -328,6 +332,8 @@ interface Rig {
   home: THREE.Vector3;
   house: ReturnType<typeof buildHouse>;
   housePos: THREE.Vector3;
+  side: THREE.Vector3;
+  out: THREE.Vector3;
   stage: number; // what the house shows now
   planned: number; // stage after queued jobs
   queue: Job[];
@@ -396,7 +402,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     wrap.prepend(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0xead7bd, 45, 110);
+    scene.fog = new THREE.Fog(0xd6ecfb, 60, 150);
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     (scene as unknown as { environmentIntensity: number }).environmentIntensity = 0.35;
@@ -407,52 +413,107 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     sun.position.set(-10, 18, 8);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, far: 80 });
+    Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, far: 90 });
     sun.shadow.bias = -0.0005;
     scene.add(sun);
 
-    // ground
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(160, 64), M.ground);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-
-    // village layout: plots on a gentle arc facing the camera, HQ behind the middle
+    // village layout: HQ in the middle, one plot per agent, evenly spaced around it
     const n = Math.max(agentsRef.current.length, 1);
-    const plotPos = agentsRef.current.map((_, i) => {
-      const u = i - (n - 1) / 2;
-      return RIGHT.clone().multiplyScalar(u * SPACING).add(TOWARD.clone().multiplyScalar(-Math.abs(u) * 1.6 + 1));
+    const ring = Math.max(7.6, (n * (PLOT_R * 2 + 1.6)) / (2 * Math.PI));
+    const hqPos = new THREE.Vector3(0, 0, 0);
+    // the first agent sits nearest the camera, the rest go round
+    const plotDir = agentsRef.current.map((_, i) => {
+      const a = Math.atan2(TOWARD.x, TOWARD.z) + (i * Math.PI * 2) / n + (n === 3 ? Math.PI / 3 : 0);
+      return new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
     });
-    const hqPos = TOWARD.clone().multiplyScalar(-6.5);
+    const plotPos = plotDir.map((d) => d.clone().multiplyScalar(ring));
+    const islandR = ring + PLOT_R + 4.2;
+
+    // the floating island: grassy top, soil rim, craggy rock underneath
+    const island = new THREE.Group();
+    scene.add(island);
+    const top = mk(new THREE.CylinderGeometry(islandR, islandR - 0.25, 0.5, 72), [M.soil, M.ground, M.soil], island, 0, -0.25, 0);
+    top.castShadow = false;
+    const under = mk(new THREE.ConeGeometry(islandR - 0.2, islandR * 1.05, 11, 3), M.cliff, island, 0, -0.5 - (islandR * 1.05) / 2, 0);
+    under.rotation.x = Math.PI;
+    const urnd = rand(5);
+    for (let k = 0; k < 14; k++) {
+      const a = urnd() * Math.PI * 2;
+      const d = urnd() * islandR * 0.7;
+      const s2 = 1 + urnd() * 2.4;
+      const chunk = mk(G.rock, urnd() < 0.5 ? M.cliff : M.cliffDark, island, Math.cos(a) * d, -1.2 - urnd() * islandR * 0.5, Math.sin(a) * d);
+      chunk.scale.set(s2, s2 * 1.6, s2);
+      chunk.rotation.set(urnd(), urnd() * 3, urnd());
+    }
+    // rocks along the rim
+    for (let k = 0; k < 26; k++) {
+      const a = (k / 26) * Math.PI * 2 + urnd() * 0.2;
+      const s2 = 0.25 + urnd() * 0.5;
+      const r = mk(G.rock, M.rock, island, Math.cos(a) * (islandR - 0.4), s2 * 0.3, Math.sin(a) * (islandR - 0.4));
+      r.scale.setScalar(s2);
+      r.rotation.set(urnd() * 3, urnd() * 3, urnd() * 3);
+    }
+
+    // clouds and small floating rocks drifting around
+    const drifters: { o: THREE.Object3D; speed: number; bob: number; base: number }[] = [];
+    for (let k = 0; k < 9; k++) {
+      const cloud = new THREE.Group();
+      for (let j = 0; j < 4; j++) {
+        const puff = mk(new THREE.SphereGeometry(1, 14, 10), M.cloud, cloud, j * 1.2 - 1.8, urnd() * 0.5, (urnd() - 0.5) * 1.2);
+        puff.scale.setScalar(0.9 + urnd() * 0.9);
+        puff.castShadow = false;
+        puff.receiveShadow = false;
+      }
+      const a = urnd() * Math.PI * 2;
+      const d = islandR + 6 + urnd() * 18;
+      cloud.position.set(Math.cos(a) * d, -6 + urnd() * 10, Math.sin(a) * d);
+      cloud.scale.setScalar(1 + urnd() * 1.2);
+      scene.add(cloud);
+      drifters.push({ o: cloud, speed: 0.02 + urnd() * 0.03, bob: urnd() * 6, base: cloud.position.y });
+    }
+    for (let k = 0; k < 10; k++) {
+      const a = urnd() * Math.PI * 2;
+      const d = islandR + 3 + urnd() * 10;
+      const rk = mk(G.rock, urnd() < 0.5 ? M.cliff : M.cliffDark, scene, Math.cos(a) * d, -2 + urnd() * 6, Math.sin(a) * d);
+      rk.scale.setScalar(0.4 + urnd() * 0.9);
+      drifters.push({ o: rk, speed: 0.01 + urnd() * 0.02, bob: urnd() * 6, base: rk.position.y });
+    }
+
     const hq = buildHQ();
     hq.position.copy(hqPos);
     scene.add(hq);
 
-    // paths from each plot to the HQ
-    for (const p of plotPos) {
-      const d = hqPos.clone().sub(p);
-      const len = d.length();
-      const path = mk(new THREE.BoxGeometry(1.1, 0.04, len), M.path, scene, (p.x + hqPos.x) / 2, 0.02, (p.z + hqPos.z) / 2);
+    // paths from the HQ out to each plot
+    for (const d of plotDir) {
+      const len = ring - PLOT_R - 1.5;
+      const mid = d.clone().multiplyScalar(1.5 + len / 2);
+      const path = mk(new THREE.BoxGeometry(1.1, 0.04, len), M.path, scene, mid.x, 0.02, mid.z);
       path.rotation.y = Math.atan2(d.x, d.z);
       path.castShadow = false;
     }
 
-    // trees and rocks, kept off the plots, paths and HQ
+    // trees, kept off the plots, paths and HQ, inside the island
     const rnd = rand(42);
+    const onPath = (x: number, z: number) =>
+      plotDir.some((d) => {
+        const along = x * d.x + z * d.z;
+        const across = Math.abs(x * d.z - z * d.x);
+        return along > 0 && along < ring && across < 1.3;
+      });
     const clear = (x: number, z: number) =>
-      plotPos.every((p) => Math.hypot(p.x - x, p.z - z) > PLOT_R + 1.4) && Math.hypot(hqPos.x - x, hqPos.z - z) > 3.2 && Math.hypot(x, z) < 34;
-    for (let i = 0, placed = 0; i < 400 && placed < 46; i++) {
+      plotPos.every((p) => Math.hypot(p.x - x, p.z - z) > PLOT_R + 1.0) && Math.hypot(x, z) > 2.8 && Math.hypot(x, z) < islandR - 1.2 && !onPath(x, z);
+    for (let i = 0, placed = 0; i < 500 && placed < 34; i++) {
       const a = rnd() * Math.PI * 2;
-      const d = 6 + rnd() * 26;
+      const d = 2 + rnd() * islandR;
       const x = Math.cos(a) * d;
       const z = Math.sin(a) * d;
       if (!clear(x, z)) continue;
       placed++;
-      if (rnd() < 0.75) tree(scene, x, z, rnd);
+      if (rnd() < 0.85) tree(scene, x, z, rnd);
       else {
-        const s = 0.25 + rnd() * 0.5;
-        const r = mk(G.rock, M.rock, scene, x, s * 0.4, z);
-        r.scale.setScalar(s);
+        const s2 = 0.25 + rnd() * 0.45;
+        const r = mk(G.rock, M.rock, scene, x, s2 * 0.4, z);
+        r.scale.setScalar(s2);
         r.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
       }
     }
@@ -488,14 +549,17 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       const on = new THREE.Group(); // everything standing on the deck
       on.position.y = DECK_H;
       plot.add(on);
-      const at = (u: number, v: number) => new THREE.Vector3(RIGHT.x * u + TOWARD.x * v, 0, RIGHT.z * u + TOWARD.z * v);
+      const out = plotDir[i];
+      const side = new THREE.Vector3(out.z, 0, -out.x);
+      // u = sideways, v = toward the HQ
+      const at = (u: number, v: number) => new THREE.Vector3(side.x * u - out.x * v, 0, side.z * u - out.z * v);
 
       const houseKit = buildHouse(color);
       const house = houseKit.group;
       const windows = houseKit.windows;
       const housePos = at(0, -1.05);
       house.position.copy(housePos);
-      house.rotation.y = Math.PI / 4;
+      house.rotation.y = Math.atan2(-out.x, -out.z); // door faces the HQ
       house.traverse((o) => (o.userData.agentId = a.id));
       pickables.push(house);
       on.add(house);
@@ -519,6 +583,8 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
         home: home.clone(),
         house: houseKit,
         housePos,
+        side: side.clone(),
+        out: out.clone(),
         stage: startStage,
         planned: startStage,
         queue: [],
@@ -530,15 +596,15 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     });
 
     // ---------- camera: map-style controls ----------
-    const center = plotPos.reduce((acc, p) => acc.add(p), new THREE.Vector3()).multiplyScalar(1 / plotPos.length).add(TOWARD.clone().multiplyScalar(-1.5));
+    const center = new THREE.Vector3(0, 0, 0);
     const controls = new MapControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.screenSpacePanning = false;
     (controls as unknown as { zoomToCursor: boolean }).zoomToCursor = true;
     controls.minDistance = 6;
-    controls.maxDistance = 70;
-    controls.maxPolarAngle = 1.32;
+    controls.maxDistance = 110;
+    controls.maxPolarAngle = 1.75; // tilt past the horizon to see under the island
     controls.minPolarAngle = 0.25;
     controls.autoRotateSpeed = 0.6;
     controls.target.copy(center).setY(1);
@@ -547,7 +613,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
     let h = 1;
     let overviewDist = 30;
     const overviewPos = () => {
-      const dir = TOWARD.clone().multiplyScalar(Math.cos(0.72)).setY(Math.sin(0.72)).normalize();
+      const dir = TOWARD.clone().multiplyScalar(Math.cos(0.78)).setY(Math.sin(0.78)).normalize();
       return center.clone().setY(1).add(dir.multiplyScalar(overviewDist));
     };
     const resize = () => {
@@ -557,8 +623,10 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      const span = SPACING * (n - 1) + PLOT_R * 2 + 6;
-      overviewDist = Math.max(20, span / 2 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect)) * 1.15;
+      const span = islandR * 2 + 2;
+      const fitW = span / 2 / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+      const fitH = (span * 0.75) / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      overviewDist = Math.max(22, fitW, fitH) * 1.02;
     };
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
@@ -646,7 +714,7 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       bar.scale.setScalar(1.7);
       if (kind !== "reset") rig.plot.add(bar);
       // stand beside the house, toward the camera
-      const stand = spot.clone().add(new THREE.Vector3(RIGHT.x * 1.75 + TOWARD.x * 0.9, 0, RIGHT.z * 1.75 + TOWARD.z * 0.9));
+      const stand = spot.clone().add(rig.side.clone().multiplyScalar(1.75)).add(rig.out.clone().multiplyScalar(-0.9));
       rig.build = { t0: t, kind, to, spot, stand, scaffold: sc, bar, fill, lastHit: 0, popped: false };
       if (kind === "reset") {
         emit(rig.plot, spot.clone().setY(0.6), 18, M.dust, 1.6, 0.14);
@@ -701,6 +769,11 @@ export function OfficeScene({ agents, renderCard, fallback }: Props) {
       }
       controls.update();
       camera.getWorldQuaternion(camQuat);
+      for (const d of drifters) {
+        const r0 = Math.hypot(d.o.position.x, d.o.position.z);
+        const a0 = Math.atan2(d.o.position.z, d.o.position.x) + d.speed * dt;
+        d.o.position.set(Math.cos(a0) * r0, d.base + Math.sin(t * 0.4 + d.bob) * 0.4, Math.sin(a0) * r0);
+      }
 
       for (let k = particles.length - 1; k >= 0; k--) {
         const pt = particles[k];
