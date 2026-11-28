@@ -7,6 +7,7 @@
     "agent_cost": { "args": {}, "expectedGlanceBlocks": 3 },
     "approve_pending": { "args": { "decision": "deny", "note": "run npm run test:unit instead" }, "expectedGlanceBlocks": 3 },
     "pause_agent": { "args": { "agent": "Atlas" }, "expectedGlanceBlocks": 2 },
-    "assign_task": { "args": { "prompt": "Draft a pricing page" }, "expectedGlanceBlocks": 2 }
+    "assign_task": { "args": { "prompt": "Draft a pricing page" }, "expectedGlanceBlocks": 2 },
+    "reset_demo": { "args": {}, "expectedGlanceBlocks": 2 }
   }
 }

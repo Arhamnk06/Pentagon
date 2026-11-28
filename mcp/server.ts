@@ -247,6 +247,28 @@ server.registerTool(
   },
 );
 
+// 6. reset_demo
+server.registerTool(
+  "reset_demo",
+  {
+    title: "Reset the demo",
+    description:
+      "Reset the Pentagon office demo: stops every agent, restores their projects, zeroes tokens and cost, and restarts their demo tasks. Use only when the user says reset the demo or start over.",
+    inputSchema: {},
+  },
+  async () => {
+    const agents = await api.resetDemo();
+    const summary = `Demo reset. ${agents.map((a) => a.name).join(", ")} are starting fresh, cost back to zero.`;
+    return reply(
+      { summary, agents: agents.map((a) => ({ name: a.name, status: a.status, current_task: a.current_task })) },
+      [
+        { type: "header", icon: "arrow.counterclockwise", title: "Demo reset", trailing: `${agents.length} agents` },
+        { type: "list", rows: agents.slice(0, 6).map((a) => ({ title: a.name, subtitle: a.current_task ?? a.role, trailing: STATUS[a.status] ?? a.status })) },
+      ],
+    );
+  },
+);
+
 return server;
 }
 
